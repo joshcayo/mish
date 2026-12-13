@@ -28,19 +28,19 @@
 
 mish is a very light music player focused on simplicity, nostalgia, and aesthetic.
 
-⚠️ mish is currently in early ALPHA. If you find any bugs, don't hesitate to report!
+mish is currently in early ALPHA. If you find any bugs, don't hesitate to report!
 ---
 
 ## ✨ Features
 
-- 🎨 sick ass visuals
-- 🖼️ automatic album art detection
-- 📂 playlist support(soon*)
-- 🔍 automatic music folder scanning(You can use "Force Scan" to update your tracks; auto-scan is every 2 minutes)
-- 🎧 MP3 / WAV / OGG support(id3 tags)
-- 🧊 FLAC support (CONFIRMED!)
-- 💾 remembers your settings
-- 🖥️ lightweight desktop app (only 13MB!)
+- sick ass visuals
+- automatic album art detection
+- playlist support(soon*)
+- automatic music folder scanning(You can use "Force Scan" to update your tracks; auto-scan is every 2 minutes)
+- MP3 / WAV / OGG support(id3 tags)
+- FLAC support (CONFIRMED!)
+- remembers your settings
+- lightweight desktop app (only 16MB!)
 
 ---
 
