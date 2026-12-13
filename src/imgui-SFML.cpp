@@ -550,7 +550,7 @@ void Update(const sf::Vector2i& mousePos, const sf::Vector2f& displaySize, sf::T
 #endif
 #endif
 
-    assert(io.Fonts->Fonts.Size > 0); // You forgot to create and set up font
+    assert(io.Fonts->Fonts.Size > 0); // forgot to create and set up font
                                       // atlas (see createFontTexture)
 
     // gamepad navigation
@@ -917,7 +917,7 @@ void SetupRenderState(ImDrawData* draw_data, int fb_width, int fb_height)
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 
     // Setup viewport, orthographic projection matrix
-    // Our visible imgui space lies from draw_data->DisplayPos (top left) to
+    // imgui space lies from draw_data->DisplayPos (top left) to
     // draw_data->DisplayPos+data_data->DisplaySize (bottom right). DisplayPos is (0,0) for single
     // viewport apps.
     glViewport(0, 0, (GLsizei)fb_width, (GLsizei)fb_height);
@@ -952,7 +952,7 @@ void RenderDrawLists(ImDrawData* draw_data)
     }
 
     const ImGuiIO& io = ImGui::GetIO();
-    // assert(io.Fonts->TexID.Id != 0); // You forgot to create and set font texture
+    // assert(io.Fonts->TexID.Id != 0); // here, forgot to create and set font texture
 
     // Avoid rendering when minimized, scale coordinates for retina displays (screen coordinates !=
     // framebuffer coordinates)
