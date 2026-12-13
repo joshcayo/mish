@@ -3,6 +3,7 @@
 // Cross-platform Discord Rich Presence client.
 //   Windows: named pipe (\\.\pipe\discord-ipc-N) + WinHTTP   (link: -lwinhttp)
 //   Linux:   unix socket ($XDG_RUNTIME_DIR/discord-ipc-N)    + libcurl (link: -lcurl -pthread)
+//  these also just piss me off; todo needs work
 
 #include <algorithm>
 #include <atomic>
@@ -69,17 +70,17 @@ namespace {
 // (the "mish" part is the application name from the Discord Developer Portal)
 constexpr int kActivityType = 2;
 
-// Rich Presence art-asset key you uploaded in the Developer Portal
+// Rich Presence art-asset key I uploaded in the Developer Portal(MISH)
 constexpr const char* kLogoKey  = "mish";
 constexpr const char* kLogoText = "mish";
 
-// Discord rate-limits presence updates; rapid track skipping is coalesced
+// Discord rate-limits presence updates; rapid track skipping is DROPPED
 // into one update every few seconds.
 constexpr std::chrono::seconds kMinSendInterval(4);
 constexpr std::chrono::seconds kReconnectInterval(5);
 
 // ---------------------------------------------------------------------------
-// Small helpers
+// Small helper funcs
 // ---------------------------------------------------------------------------
 std::int64_t nowEpoch()
 {
@@ -97,7 +98,7 @@ unsigned long processId()
 #endif
 }
 
-// Debug log written to the working directory (mish_discord.log). Handy because the app has no console.
+// Debug log written to the working directory (mish_discord.log). Handy because the app has no console, lest you use -mwindows.
 constexpr const char* kLogFile = "mish_discord.log";
 std::mutex g_logMutex;
 
@@ -149,7 +150,7 @@ std::string fixField(std::string s)
     if (s.size() > 128) {
         size_t cut = 128;
         while (cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xC0) == 0x80)
-            --cut; // don't cut a UTF-8 character in half
+            --cut; // don't cut a UTF-8 character in half(half half hahaha)
         s.resize(cut);
     }
     if (s.size() == 1)
@@ -173,7 +174,7 @@ std::string urlEncode(const std::string& s)
     return o;
 }
 
-// lower-case ASCII letters/digits only, for loose title comparisons
+// lower-case ASCII letters/digits only, for loose title comparisons/to make sure i dont lose my fucking mind
 std::string normalize(const std::string& s)
 {
     std::string o;
@@ -228,7 +229,7 @@ std::string httpsRequest(const std::string& host, const std::string& asciiPath, 
     if (!req.h) return {};
 
     LPCWSTR hdr    = wheader.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : wheader.c_str();
-    DWORD   hdrLen = wheader.empty() ? 0 : static_cast<DWORD>(-1L); // -1 = null-terminated
+    DWORD   hdrLen = wheader.empty() ? 0 : static_cast<DWORD>(-1L); // -1 = null-term
     LPVOID  data   = postBody.empty() ? WINHTTP_NO_REQUEST_DATA
                                       : const_cast<char*>(postBody.data());
     const DWORD dataLen = static_cast<DWORD>(postBody.size());
@@ -257,7 +258,7 @@ size_t curlWrite(char* ptr, size_t size, size_t nmemb, void* userdata)
     auto* out = static_cast<std::string*>(userdata);
     const size_t n = size * nmemb;
     if (out->size() + n > (1u << 20))
-        return 0; // absurdly large response: abort the transfer
+        return 0; // WOAHHH what the fuck large response; abort the transfer
     out->append(ptr, n);
     return n;
 }
@@ -281,7 +282,7 @@ std::string httpsRequest(const std::string& host, const std::string& asciiPath, 
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 20L);
-    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L); // we're not on the main thread
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L); // we're not on the main thread though
 
     curl_slist* headers = nullptr;
     if (!header.empty()) {
@@ -315,10 +316,10 @@ std::string httpsGet(const std::string& host, const std::string& asciiPath)
 
 // ---------------------------------------------------------------------------
 // Album art lookup (iTunes Search API, no key needed).
-// Discord can't show a local file, it needs a public https URL.
+// Discord can't show a local file, it needs a public https URL; so this works as a middleman
 // ---------------------------------------------------------------------------
 
-// Crude "key":"value" extractor (enough for the iTunes response).
+// stupid crude "key":"value" extractor (enough for the iTunes response). im not polishing this dont ask
 std::string jsonStringAfter(const std::string& json, const std::string& key)
 {
     size_t p = json.find("\"" + key + "\"");
@@ -344,7 +345,7 @@ std::string jsonStringAfter(const std::string& json, const std::string& key)
 
 // nullopt  = network failure (don't cache, try again later)
 // ""       = no (trustworthy) match found
-// otherwise the artwork URL
+// otherwise the artwork URL is here
 std::optional<std::string> lookupArtwork(const std::string& artist, const std::string& album)
 {
     const bool haveAlbum  = !album.empty()  && album  != "Unknown Album";
@@ -362,7 +363,7 @@ std::optional<std::string> lookupArtwork(const std::string& artist, const std::s
     if (art.empty())
         return std::string();
 
-    // Don't show the wrong cover: the first hit must really look like our album/artist
+    // Don't show the wrong cover: the first hit must really look like our album/artist otherwise no no show show
     if (!similar(album, jsonStringAfter(body, "collectionName")))
         return std::string();
     if (haveArtist && !similar(artist, jsonStringAfter(body, "artistName")))
@@ -381,7 +382,7 @@ std::optional<std::string> lookupArtwork(const std::string& artist, const std::s
 // Raw image bytes of the cover embedded in an mp3 (APIC) or flac file, or "".
 std::string readEmbeddedArt(const std::string& path)
 {
-    // path is UTF-8; hand TagLib the real (wide on Windows) path so any character works
+    // path is UTF-8; hand Tag the real (wide on Windows) path so any character works
     const std::filesystem::path fsPath = pathutil::fromUtf8(path);
     TagLib::FileRef f(fsPath.c_str());
     if (f.isNull() || !f.file())
@@ -545,6 +546,7 @@ std::optional<std::string> uploadCover(const std::vector<std::uint8_t>& jpg)
     }
 
     // 2. Uguu: files live a few hours, plain-text URL response
+    // kinda dead
     if (hostAvailable("uguu")) {
         const std::string r = trimmed(postMultipart("uguu.se", "/upload?output=text", {}, "files[]", jpg));
         logLine("Uguu response: " + clip(r));
@@ -555,6 +557,7 @@ std::optional<std::string> uploadCover(const std::vector<std::uint8_t>& jpg)
 
     // 3. tmpfiles.org: files live about an hour, JSON response with a page link
     //    that has to be turned into the direct-download link (/dl/)
+    // not really rn
     if (hostAvailable("tmpfiles")) {
         const std::string r = postMultipart("tmpfiles.org", "/api/v1/upload", {}, "file", jpg);
         logLine("tmpfiles response: " + clip(r));
