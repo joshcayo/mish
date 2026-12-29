@@ -14,9 +14,9 @@
 
 **mish (C) 2026 by josh**
 
-![GitHub release](https://img.shields.io/github/v/release/necorii/mish?style=for-the-badge)
-![GitHub stars](https://img.shields.io/github/stars/necorii/mish?style=for-the-badge)
-![GitHub license](https://img.shields.io/github/license/necorii/mish?style=for-the-badge)
+![GitHub release](https://img.shields.io/github/v/release/joshcayo/mish?style=for-the-badge)
+![GitHub stars](https://img.shields.io/github/stars/joshcayo/mish?style=for-the-badge)
+![GitHub license](https://img.shields.io/github/license/joshcayo/mish?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue?style=for-the-badge)
 ![Status](https://img.shields.io/badge/status-early%20beta-orange?style=for-the-badge)
 
