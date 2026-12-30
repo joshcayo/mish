@@ -14,13 +14,13 @@ jobs:
       matrix:
         include:
           - label: Apple Silicon
-            runner: macos-14
+            runner: macos-latest
             arch: arm64
             binary: mishplayer-arm64
             artifact: MishPlayer-macOS-Apple-Silicon
 
           - label: Intel
-            runner: macos-15-intel
+            runner: macos-latest-intel
             arch: x86_64
             binary: mishplayer-x86_64
             artifact: MishPlayer-macOS-Intel
@@ -202,6 +202,5 @@ jobs:
 
       - name: Verify ZIP archive
         run: |
-            unzip -t "MishPlayer-macOS-Intel.zip"
-            unzip -t "MishPlayer-macOS-Apple-Silicon.zip"
+          unzip -t "release/${{ matrix.artifact }}.zip"
 
