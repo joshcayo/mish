@@ -11,7 +11,7 @@ typedef std::complex<float> Complex;
 const float PI = 3.14159265358979323846f;
 
 // ---------------------------------------------------------------------------
-// Calm mode tuning knobs
+// Calm mode tuning 
 // ---------------------------------------------------------------------------
 // Which of the 512 log-spaced bars the circle covers (bar 90 ~ 65 Hz, bar 470 ~ 9 kHz).
 // The bars below ~65 Hz all come from the same 3-4 FFT bins (DC leakage + sub-bass),
