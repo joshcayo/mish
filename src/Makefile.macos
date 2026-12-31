@@ -31,6 +31,13 @@ LDFLAGS = \
 
 SRCS = \
 mishplay.cpp \
+ui.cpp \
+appstate.cpp \
+audiofx.cpp \
+lyrics.cpp \
+lastfm.cpp \
+downloader.cpp \
+video.cpp \
 platform-mac.mm \
 visualizer.cpp \
 imgui.cpp \

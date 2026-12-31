@@ -1,6 +1,6 @@
 CXX = g++
 
-CXXFLAGS = -I. \
+CXXFLAGS = -std=c++17 -pthread -I. \
            -O2 \
            $(shell pkg-config --cflags sfml-graphics sfml-window sfml-system sfml-audio)
 
@@ -30,6 +30,13 @@ LDFLAGS = \
           -lcurl
 
 SRCS = mishplay.cpp \
+       ui.cpp \
+       appstate.cpp \
+       audiofx.cpp \
+       lyrics.cpp \
+       lastfm.cpp \
+       downloader.cpp \
+       video.cpp \
        visualizer.cpp \
        platform-linux.cpp \
        imgui.cpp \

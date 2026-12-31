@@ -10,10 +10,10 @@ LDFLAGS = -static -static-libgcc -static-libstdc++ \
           -lopenal -lflac -lvorbisenc -lvorbisfile -lvorbis -logg \
           -lopengl32 -lole32 -luuid -lfreetype -lbz2 -lharfbuzz -lgraphite2 -lrpcrt4 -ldwrite \
 	  -lwinmm -lgdi32 -luser32 -lkernel32 -lavrt -lpng -lbrotlidec -lbrotlicommon \
-          -ltag -lz -mwindows -lwinhttp
+          -ltag -lz -mwindows -lwinhttp -lshell32 -lcomdlg32
 		  
 # source
-SRCS = mishplay.cpp visualizer.cpp imgui.cpp imgui_draw.cpp imgui_widgets.cpp imgui_tables.cpp imgui-SFML.cpp platform-win.cpp discordrpc.cpp nowplaying_popup.cpp
+SRCS = mishplay.cpp ui.cpp appstate.cpp audiofx.cpp lyrics.cpp lastfm.cpp downloader.cpp video.cpp visualizer.cpp imgui.cpp imgui_draw.cpp imgui_widgets.cpp imgui_tables.cpp imgui-SFML.cpp platform-win.cpp discordrpc.cpp nowplaying_popup.cpp
 OBJS = $(SRCS:.cpp=.o) resource.o
 
 # output dir
