@@ -24,6 +24,7 @@ LDFLAGS = \
 -lsfml-audio \
 -lsfml-system \
 -ltag \
+-lcurl \
 -framework OpenGL \
 -framework Cocoa \
 -framework IOKit \
@@ -40,6 +41,8 @@ downloader.cpp \
 video.cpp \
 platform-mac.mm \
 visualizer.cpp \
+discordrpc.cpp \
+nowplaying_popup.cpp \
 imgui.cpp \
 imgui_draw.cpp \
 imgui_widgets.cpp \

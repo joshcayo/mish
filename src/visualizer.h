@@ -20,9 +20,6 @@ public:
 	void toggleCalmMode();
 	bool isCalmMode() const;
 
-	// Current 512 log-spaced frequency magnitudes (used by the mini-player spectrum).
-	const std::vector<float>& magnitudes() const { return m_magnitudes; }
-
 private:
     unsigned int m_width;
     unsigned int m_height;

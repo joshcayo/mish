@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 
@@ -16,6 +18,12 @@
 namespace lyrics {
 
 namespace {
+
+std::string lowerAscii(std::string s)
+{
+    for (char& c : s) c = (char)std::tolower((unsigned char)c);
+    return s;
+}
 
 std::string trim(std::string s)
 {
@@ -214,6 +222,114 @@ Lyrics load(const std::filesystem::path& audioPath)
     }
 
     return Lyrics{};
+}
+
+Lyrics parse(const std::string& text, const std::string& source)
+{
+    return parseText(text, source);
+}
+
+namespace {
+std::string urlEncode(const std::string& s)
+{
+    static const char* hex = "0123456789ABCDEF";
+    std::string out;
+    for (unsigned char c : s) {
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') out.push_back((char)c);
+        else if (c == ' ') out.push_back('+');
+        else { out.push_back('%'); out.push_back(hex[c >> 4]); out.push_back(hex[c & 15]); }
+    }
+    return out;
+}
+
+// Pulls a string field out of the flat lrclib JSON response (handles null).
+bool jsonString(const std::string& json, const std::string& key, std::string& out)
+{
+    std::string pat = "\"" + key + "\"";
+    size_t p = json.find(pat);
+    if (p == std::string::npos) return false;
+    p = json.find(':', p + pat.size());
+    if (p == std::string::npos) return false;
+    ++p;
+    while (p < json.size() && std::isspace((unsigned char)json[p])) ++p;
+    if (p >= json.size() || json[p] != '"') return false;
+    ++p;
+    std::string res;
+    while (p < json.size()) {
+        char c = json[p++];
+        if (c == '"') break;
+        if (c == '\\' && p < json.size()) {
+            char e = json[p++];
+            switch (e) {
+                case 'n': res.push_back('\n'); break;
+                case 'r': res.push_back('\r'); break;
+                case 't': res.push_back('\t'); break;
+                case 'u': {
+                    // \uXXXX (rare in lyrics) - decode BMP as UTF-8
+                    if (p + 4 <= json.size()) {
+                        unsigned cp = 0;
+                        for (int k = 0; k < 4; ++k) {
+                            char h = json[p + k];
+                            cp <<= 4;
+                            if (h >= '0' && h <= '9') cp |= (unsigned)(h - '0');
+                            else if (h >= 'a' && h <= 'f') cp |= (unsigned)(h - 'a' + 10);
+                            else if (h >= 'A' && h <= 'F') cp |= (unsigned)(h - 'A' + 10);
+                        }
+                        p += 4;
+                        if (cp < 0x80) res.push_back((char)cp);
+                        else if (cp < 0x800) { res.push_back((char)(0xC0 | (cp >> 6))); res.push_back((char)(0x80 | (cp & 63))); }
+                        else { res.push_back((char)(0xE0 | (cp >> 12))); res.push_back((char)(0x80 | ((cp >> 6) & 63))); res.push_back((char)(0x80 | (cp & 63))); }
+                    }
+                    break;
+                }
+                default: res.push_back(e); break;
+            }
+        } else {
+            res.push_back(c);
+        }
+    }
+    out = res;
+    return true;
+}
+} // namespace
+
+Lyrics fetchOnline(const std::string& artist, const std::string& title, std::string& error)
+{
+    error.clear();
+    Lyrics none;
+    if (trim(artist).empty() || trim(title).empty() ||
+        lowerAscii(artist) == "unknown artist" || lowerAscii(title) == "unknown title") {
+        error = "Track information is missing.";
+        return none;
+    }
+    const std::string tmp = "mish_lrclib_tmp.json";
+    std::string url = "https://lrclib.net/api/get?artist_name=" + urlEncode(artist) + "&track_name=" + urlEncode(title);
+    std::string cmd = "curl -s -m 12 -L -A \"Mish Desktop Music Player\" -o \"" + tmp + "\" -w \"%{http_code}\" \"" + url + "\" 2>/dev/null";
+    FILE* pipe = popen(cmd.c_str(), "r");
+    if (!pipe) { error = "Couldn't load lyrics. Check your connection."; return none; }
+    char codeBuf[32] = {0};
+    if (!fgets(codeBuf, sizeof(codeBuf), pipe)) codeBuf[0] = 0;
+    pclose(pipe);
+    std::string code(codeBuf);
+    while (!code.empty() && !std::isdigit((unsigned char)code.back())) code.pop_back();
+    if (code.empty() || code[0] == '0') { error = "Couldn't load lyrics. Check your connection."; return none; }
+    if (code != "200") { error = "Lyrics weren't found for this song."; return none; }
+    std::string json = readFile(tmp);
+    std::remove(tmp.c_str());
+
+    std::string synced, plain;
+    jsonString(json, "syncedLyrics", synced);
+    jsonString(json, "plainLyrics", plain);
+    if (!trim(synced).empty()) {
+        Lyrics l = parseText(synced, "lrclib");
+        if (!l.lines.empty()) return l;
+    }
+    if (!trim(plain).empty()) {
+        Lyrics l = parseText(plain, "lrclib");
+        if (!l.lines.empty()) { l.synced = false; return l; }
+    }
+    error = "No lyrics available for this song.";
+    return none;
 }
 
 int currentLine(const Lyrics& l, float t)

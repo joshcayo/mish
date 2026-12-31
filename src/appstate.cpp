@@ -125,6 +125,7 @@ Config loadConfig()
         c.introSeen = toBool(get("intro_seen", "0"));
     }
     c.mishName = get("mish_name");
+    c.mishUser = get("mish_user");
     c.mishId = get("mish_id");
     c.layout = toInt(get("layout"), c.layout);
     c.theme = toInt(get("theme"), c.theme);
@@ -144,6 +145,7 @@ Config loadConfig()
     c.motion = toInt(get("motion"), c.motion);
     c.artistModesEnabled = toBool(get("artist_modes_enabled", "1"));
     c.artistMode = toInt(get("artist_mode"), c.artistMode);
+    c.smileWall = toBool(get("smile_wall", "1"));
     c.eqEnabled = toBool(get("eq_enabled", "0"));
     parseFloats(get("eq_gains", "0,0,0,0,0,0,0,0,0"), c.eq, 9);
     c.eqPreset = toInt(get("eq_preset"), c.eqPreset);
@@ -166,6 +168,8 @@ Config loadConfig()
     if (!extras.empty()) c.extraFolders = split(extras, '\x1f');
     extras = get("extra_files");
     if (!extras.empty()) c.extraFiles = split(extras, '\x1f');
+    extras = get("removed_paths");
+    if (!extras.empty()) c.removedPaths = split(extras, '\x1f');
 
     // Playlists: "playlist=<name>\t<cover>\t<path>..."
     for (const auto& item : kv) {
@@ -206,6 +210,7 @@ void saveConfig(const Config& c)
     f << "setup_complete=" << fromBool(c.setupComplete) << "\n";
     f << "intro_seen=" << fromBool(c.introSeen) << "\n";
     f << "mish_name=" << clean(c.mishName) << "\n";
+    f << "mish_user=" << clean(c.mishUser) << "\n";
     f << "mish_id=" << clean(c.mishId) << "\n";
     f << "layout=" << c.layout << "\n";
     f << "theme=" << c.theme << "\n";
@@ -223,6 +228,7 @@ void saveConfig(const Config& c)
     f << "motion=" << c.motion << "\n";
     f << "artist_modes_enabled=" << fromBool(c.artistModesEnabled) << "\n";
     f << "artist_mode=" << c.artistMode << "\n";
+    f << "smile_wall=" << fromBool(c.smileWall) << "\n";
     f << "eq_enabled=" << fromBool(c.eqEnabled) << "\n";
     f << "eq_gains=" << joinFloats(c.eq, 9) << "\n";
     f << "eq_preset=" << c.eqPreset << "\n";
@@ -254,6 +260,13 @@ void saveConfig(const Config& c)
         extras += clean(c.extraFiles[i]);
     }
     f << "extra_files=" << extras << "\n";
+
+    extras.clear();
+    for (size_t i = 0; i < c.removedPaths.size(); ++i) {
+        if (i) extras.push_back(sep);
+        extras += clean(c.removedPaths[i]);
+    }
+    f << "removed_paths=" << extras << "\n";
 
     for (const Playlist& p : c.playlists) {
         std::vector<std::string> parts;

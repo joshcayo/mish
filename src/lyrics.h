@@ -23,6 +23,13 @@ struct Lyrics {
 
 Lyrics load(const std::filesystem::path& audioPath);
 
+// Parses LRC / plain lyric text (also used by the online lrclib fetch).
+Lyrics parse(const std::string& text, const std::string& source);
+
+// Mobile parity: lrclib.net lookup by artist + track name. Blocks while
+// downloading, so call it from a worker thread. Sets error on failure.
+Lyrics fetchOnline(const std::string& artist, const std::string& title, std::string& error);
+
 // Returns the index of the active synced line for time t, or -1.
 int currentLine(const Lyrics& l, float t);
 

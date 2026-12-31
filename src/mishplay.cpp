@@ -1,4 +1,5 @@
 #include <SFML/Graphics.hpp>
+static std::string lowerAscii(std::string s);
 #include <SFML/Audio.hpp>
 #include <SFML/Graphics/Texture.hpp>
 #include <memory>
@@ -14,6 +15,7 @@
 #include "ui.h"
 #include "lastfm.h"
 #include <optional>
+#include <set>
 #include <filesystem>
 #include <fstream>
 #include <vector>
@@ -136,18 +138,56 @@ void extractMetadata(Track& track) {
             }
         }
     }
+
+    // Mobile ArtworkMetadataReader parity: fall back to folder artwork
+    // (cover / folder / front / album / artwork) when nothing is embedded.
+    if (!track.albumArt) {
+        std::error_code ec;
+        fs::path dir = track.path.parent_path();
+        static const char* names[] = {"cover", "folder", "front", "album", "artwork"};
+        static const char* exts[] = {".jpg", ".jpeg", ".png"};
+        for (const char* nm : names) {
+            bool found = false;
+            for (const char* ex : exts) {
+                fs::path cand = dir / (std::string(nm) + ex);
+                if (!fs::exists(cand, ec)) {
+                    cand.clear();
+                    for (const auto& entry : fs::directory_iterator(dir, fs::directory_options::skip_permission_denied, ec)) {
+                        std::string fn = lowerAscii(pathutil::toUtf8(entry.path().filename()));
+                        if (fn == std::string(nm) + ex) { cand = entry.path(); break; }
+                    }
+                    if (cand.empty()) continue;
+                }
+                auto texture = std::make_shared<sf::Texture>();
+                if (texture->loadFromFile(cand)) { track.albumArt = texture; found = true; break; }
+            }
+            if (found) break;
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Library scan
 // ---------------------------------------------------------------------------
+static std::string lowerAscii(std::string s);
+static std::string trimStrM(const std::string& x) {
+    size_t i = 0, j = x.size();
+    while (i < j && std::isspace((unsigned char)x[i])) ++i;
+    while (j > i && std::isspace((unsigned char)x[j - 1])) --j;
+    return x.substr(i, j - i);
+}
+static bool eqiTrim(const std::string& a, const std::string& b) {
+    return lowerAscii(trimStrM(a)) == lowerAscii(trimStrM(b));
+}
 static std::string lowerAscii(std::string s) {
     for (char& c : s) c = (char)std::tolower((unsigned char)c);
     return s;
 }
 
 static bool isAudioExt(const std::string& extLower) {
-    return extLower == ".mp3" || extLower == ".ogg" || extLower == ".wav" || extLower == ".flac";
+    return extLower == ".mp3" || extLower == ".ogg" || extLower == ".wav" || extLower == ".flac" ||
+           extLower == ".m4a" || extLower == ".aac" || extLower == ".opus" || extLower == ".caf" ||
+           extLower == ".aiff" || extLower == ".aif" || extLower == ".alac";
 }
 
 std::vector<Track> scanLibrary(const app::Config& cfg) {
@@ -187,6 +227,16 @@ std::vector<Track> scanLibrary(const app::Config& cfg) {
         return lowerAscii(pathutil::toUtf8(a)) < lowerAscii(pathutil::toUtf8(b));
     });
     files.erase(std::unique(files.begin(), files.end()), files.end());
+
+    // "Remove" in the Songs list hides a track without deleting the file (mobile removeFromLibrary).
+    {
+        std::set<std::string> hidden(cfg.removedPaths.begin(), cfg.removedPaths.end());
+        if (!hidden.empty()) {
+            files.erase(std::remove_if(files.begin(), files.end(), [&](const fs::path& p) {
+                return hidden.count(pathutil::toUtf8(p)) > 0;
+            }), files.end());
+        }
+    }
 
     for (const fs::path& p : files) {
         Track track;
@@ -448,12 +498,12 @@ App::App() {}
 void App::init() {
     cfg = app::loadConfig();
     setupPath.clear();
-    searchText.clear();
     urlText.clear();
     lfToken.clear();
     newPlaylistName.clear();
     customBgInput = cfg.customBgImage;
 
+    loadThemes();
     visualizer = std::make_unique<Visualizer>(1024, 768);
 
     downloader.setDestination(cfg.musicDir);
@@ -604,7 +654,14 @@ void App::onTrackChanged() {
     lastScrolledLyric = -1;
     if (const Track* t = currentTrack()) {
         lyricTrack = currentTrackIndex;
+        queueExcluded.erase(std::remove(queueExcluded.begin(), queueExcluded.end(), t->fullPath), queueExcluded.end());
         lyr = lyrics::load(t->path);
+        lyricsFor = t->fullPath;
+        lyricsError.clear();
+        lyricsTriedOnline = !lyr.lines.empty();
+        lyricsLoading = false;
+        lyricsThreadDone = false;
+        if (!lyricsTriedOnline) requestOnlineLyrics();
         updateArtAssets();
         updateSpectrum();
         std::cout << "[Playback] Track: " << t->title << " | Artist: " << t->artist
@@ -700,9 +757,172 @@ void App::playPlaylist(int pi) {
 int App::nextOrderPos() const {
     if (order.empty() || orderPos < 0) return -1;
     int size = (int)order.size();
-    if (repeatMode == 2) return (orderPos + 1) % size;
-    int n = orderPos + 1;
-    return n < size ? n : -1;
+    for (int step = 1; step <= size; ++step) {
+        int pos = orderPos + step;
+        if (pos >= size) {
+            if (repeatMode != 2) break;
+            pos %= size;
+        }
+        if (pos == orderPos) break;
+        int idx = order[(size_t)pos];
+        if (idx < 0 || idx >= (int)tracks.size()) continue;
+        if (std::find(queueExcluded.begin(), queueExcluded.end(), tracks[(size_t)idx].fullPath) != queueExcluded.end()) continue;
+        return pos;
+    }
+    return -1;
+}
+
+std::vector<int> App::upNextTracks(int maxCount) const {
+    std::vector<int> out;
+    if (order.empty() || orderPos < 0) return out;
+    int size = (int)order.size();
+    for (int step = 1; step <= size && (int)out.size() < maxCount; ++step) {
+        int pos = orderPos + step;
+        if (pos >= size) {
+            if (repeatMode != 2) break;
+            pos %= size;
+        }
+        if (pos == orderPos) break;
+        int idx = order[(size_t)pos];
+        if (idx < 0 || idx >= (int)tracks.size()) continue;
+        if (idx == currentTrackIndex) continue;
+        if (std::find(queueExcluded.begin(), queueExcluded.end(), tracks[(size_t)idx].fullPath) != queueExcluded.end()) continue;
+        out.push_back(idx);
+    }
+    return out;
+}
+
+void App::addMusicFolder(const std::string& dir) {
+    if (dir.empty()) return;
+    if (cfg.musicDir.empty()) cfg.musicDir = dir;
+    else if (cfg.musicDir != dir) {
+        bool have = false;
+        for (const std::string& f : cfg.extraFolders) if (f == dir) have = true;
+        if (!have) cfg.extraFolders.push_back(dir);
+    }
+    cfg.setupComplete = true;
+    dirty = true;
+    app::saveConfig(cfg);
+    downloader.setDestination(cfg.musicDir);
+    std::string cur;
+    if (const Track* t = currentTrack()) cur = t->fullPath;
+    if (cur.empty()) {
+        tracks = scanLibrary(cfg);
+        loadFirstPaused();
+    } else {
+        rescanLibrary();
+    }
+}
+
+void App::addMusicFiles(const std::vector<std::string>& files) {
+    if (files.empty()) return;
+    for (const std::string& f : files) {
+        if (f.empty()) continue;
+        bool have = false;
+        for (const std::string& e : cfg.extraFiles) if (e == f) have = true;
+        if (!have) cfg.extraFiles.push_back(f);
+    }
+    cfg.setupComplete = true;
+    dirty = true;
+    app::saveConfig(cfg);
+    rescanLibrary();
+}
+
+void App::appendMusicFiles() {
+    std::string picked = openFileDialog({"mp3", "flac", "wav", "ogg", "m4a", "aac", "opus", "aiff", "aif", "caf"});
+    if (!picked.empty()) addMusicFiles({picked});
+}
+
+void App::removeFromLibrary(const std::string& fullPath) {
+    if (fullPath.empty()) return;
+    bool wasCurrent = false;
+    if (const Track* t = currentTrack()) wasCurrent = (t->fullPath == fullPath);
+    if (wasCurrent) {
+        stopPlayback();
+        decks[activeDeck].sound.reset();
+        decks[activeDeck].hasTrack = false;
+        currentTrackIndex = -1;
+        order.clear();
+        orderPos = -1;
+        userStopped = true;
+    }
+    if (std::find(cfg.removedPaths.begin(), cfg.removedPaths.end(), fullPath) == cfg.removedPaths.end())
+        cfg.removedPaths.push_back(fullPath);
+    dirty = true;
+    app::saveConfig(cfg);
+    rescanLibrary();
+}
+
+void App::removeFromQueue(const std::string& fullPath) {
+    if (fullPath.empty()) return;
+    if (const Track* t = currentTrack()) {
+        if (t->fullPath == fullPath) return;
+    }
+    if (std::find(queueExcluded.begin(), queueExcluded.end(), fullPath) == queueExcluded.end())
+        queueExcluded.push_back(fullPath);
+}
+
+void App::playAlbumKey(const std::string& artist, const std::string& album, const std::string& startPath, bool doShuffle) {
+    std::vector<int> idxs;
+    for (int i = 0; i < (int)tracks.size(); ++i) {
+        if (eqiTrim(tracks[(size_t)i].album, album) && eqiTrim(tracks[(size_t)i].artist, artist)) idxs.push_back(i);
+    }
+    if (idxs.empty()) return;
+    finalizeScrobble();
+    stopFade();
+    order = idxs;
+    int startPos = 0;
+    if (!startPath.empty()) {
+        for (int i = 0; i < (int)order.size(); ++i) {
+            if (tracks[(size_t)order[(size_t)i]].fullPath == startPath) { startPos = i; break; }
+        }
+    }
+    if (doShuffle || (shuffleOn && startPath.empty())) {
+        static std::mt19937 rng(std::random_device{}());
+        std::shuffle(order.begin(), order.end(), rng);
+        startPos = 0;
+    }
+    orderPos = startPos;
+    loadAndPlayOrderPos();
+}
+
+void App::playPlaylistFrom(int pi, const std::string& startPath, bool doShuffle) {
+    if (pi < 0 || pi >= (int)cfg.playlists.size()) return;
+    std::vector<int> idxs;
+    for (const std::string& path : cfg.playlists[(size_t)pi].paths) {
+        for (int i = 0; i < (int)tracks.size(); ++i) {
+            if (tracks[(size_t)i].fullPath == path) { idxs.push_back(i); break; }
+        }
+    }
+    if (idxs.empty()) return;
+    finalizeScrobble();
+    stopFade();
+    order = idxs;
+    int startPos = 0;
+    if (!startPath.empty()) {
+        for (int i = 0; i < (int)order.size(); ++i) {
+            if (tracks[(size_t)order[(size_t)i]].fullPath == startPath) { startPos = i; break; }
+        }
+    }
+    if (doShuffle) {
+        static std::mt19937 rng(std::random_device{}());
+        std::shuffle(order.begin(), order.end(), rng);
+        startPos = 0;
+    } else if (shuffleOn && startPath.empty()) {
+        static std::mt19937 rng(std::random_device{}());
+        std::shuffle(order.begin(), order.end(), rng);
+        startPos = 0;
+    }
+    orderPos = startPos;
+    loadAndPlayOrderPos();
+}
+
+void App::playOrderPos(int pos) {
+    if (order.empty() || pos < 0 || pos >= (int)order.size()) return;
+    finalizeScrobble();
+    stopFade();
+    orderPos = pos;
+    loadAndPlayOrderPos();
 }
 
 void App::togglePlayPause() {
@@ -993,6 +1213,37 @@ void App::update() {
     ensureSpecialAssets();
     updateSpecialMedia();
     updateSpectrum();
+
+    // Online lyrics (lrclib.net, like the mobile app) fetched on a worker thread.
+    updateOnlineLyrics();
+
+    // Beat detector / BPM estimate (mobile MishBeatDetector): bass energy from
+    // the first 12 spectrum bands, 2 s rolling average, 0.25 s debounce.
+    if (!spectrumBands.empty()) {
+        float bass = 0.f;
+        for (int i = 0; i < 12 && i < (int)spectrumBands.size(); ++i) bass += spectrumBands[(size_t)i];
+        bass /= 12.f;
+        beatHistory.push_back(bass);
+        if (beatHistory.size() > 120) beatHistory.erase(beatHistory.begin());
+        float avg = 0.f;
+        for (float v : beatHistory) avg += v;
+        if (!beatHistory.empty()) avg /= (float)beatHistory.size();
+        float rise = bass - avg;
+        float thr = std::max(0.025f, avg * 0.35f);
+        if (rise > thr && animTime - lastBeatTime > 0.25f && isPlayingNow()) {
+            float interval = animTime - lastBeatTime;
+            lastBeatTime = animTime;
+            beatIntensity = std::max(0.f, std::min(1.f, rise * 8.f));
+            if (interval > 0.33f && interval < 1.0f) {
+                bpmEstimate = bpmEstimate > 0.f ? (bpmEstimate * 0.7f + (60.f / interval) * 0.3f) : (60.f / interval);
+            }
+        }
+        beatIntensity *= 0.92f;
+    }
+    {
+        float speed = 12.f + (std::max(60.f, std::min(180.f, bpmEstimate > 0.f ? bpmEstimate : 100.f)) - 60.f) / 120.f * 55.f;
+        wallScroll += dt * (speed + beatIntensity * 5.f);
+    }
 
     // Keep config in sync with Last.fm state.
     lastfm::Snapshot snap = lastfm::snapshot();

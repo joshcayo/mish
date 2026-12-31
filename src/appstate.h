@@ -18,7 +18,8 @@ struct Config {
     std::string musicDir;
     bool setupComplete = false;
     bool introSeen = false;
-    std::string mishName; // profile display name
+    std::string mishName; // profile first name (mishID)
+    std::string mishUser; // mishID username (lowercase)
     std::string mishId;   // local profile id ("MISH-XXXXXX")
 
     // Layout: 0 Classic, 1 Vinyl, 2 Minimal
@@ -47,6 +48,7 @@ struct Config {
     // 5 SMILE! :D plus+.
     bool artistModesEnabled = true;
     int artistMode = 0;
+    bool smileWall = true; // SMILE! :D plus+ scrolling album wall
 
     // Audio FX
     bool eqEnabled = false;
@@ -78,6 +80,7 @@ struct Config {
     // Library
     std::vector<std::string> extraFolders;
     std::vector<std::string> extraFiles;
+    std::vector<std::string> removedPaths; // hidden from library ("Remove" in Songs list)
     std::vector<Playlist> playlists;
 };
 
