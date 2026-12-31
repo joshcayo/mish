@@ -24,6 +24,16 @@
 #include "nowplaying_popup.h"
 #endif
 
+extern ImFont* gUiBoldFont;
+extern ImFont* gUiLogoFont;
+
+enum UiIcon {
+    IC_Play = 0, IC_Pause, IC_Prev, IC_Next, IC_Shuffle, IC_Repeat, IC_RepeatOne,
+    IC_Volume, IC_PlayCircle, IC_Library, IC_Lyrics, IC_Queue, IC_FX,
+    IC_Download, IC_Lastfm, IC_Settings, IC_About, IC_Search, IC_Plus,
+    IC_More, IC_ChevronUp, IC_Check
+};
+
 struct Track {
     std::string filename;
     std::string fullPath;
@@ -131,10 +141,35 @@ public:
 
     // ui helpers
     bool accentButton(const char* label, bool active = false, ImVec2 size = ImVec2(0, 0));
+    // Apple-ish custom form controls (settings / fx / download / lastfm)
+    bool uiToggle(const char* id, bool& v);
+    bool uiRowToggle(const char* label, bool& v);
+    bool uiSelect(const char* id, int& v, const char* const* items, int count, float width = 0.f);
+    bool uiRowCombo(const char* label, int& v, const char* const* items, int count);
+    bool uiRowSlider(const char* label, float& v, float mn, float mx, const char* fmt);
+    bool uiRowColor(const char* label, float col[4]);
+    bool uiInput(const char* id, std::string& value, size_t maxLen, const char* hint = nullptr,
+                 bool password = false, float width = 0.f);
+    bool uiRowInput(const char* label, std::string& value, size_t maxLen, const char* hint = nullptr);
+    bool uiVSlider(const char* id, float& v, float mn, float mx, float trackH,
+                   const char* label, const char* fmt);
+    void drawProgressBar(ImVec2 size, float frac, const char* overlay);
     void centeredText(const std::string& s, float fontSize = 0.f, const ImVec4* colorOverride = nullptr);
     void section(const char* title);
+    void pushBold(float size);
+    void popBold();
+    void pageTitle(const char* title, const char* subtitle = nullptr);
+    void drawIcon(ImDrawList* dl, int icon, ImVec2 center, float size, ImU32 color);
+    bool iconButton(const char* id, int icon, float size, bool active = false, bool primary = false);
+    void drawArtRounded(ImDrawList* dl, const sf::Texture& tex, ImVec2 a0, ImVec2 a1,
+                        float radius, float alpha = 1.f);
+    void drawArtBox(ImDrawList* dl, const Track* tr, ImVec2 a0, ImVec2 a1, float radius);
     bool waveformBar(const char* id, float& frac, float height = 44.f);
+    void drawAppleSeek(const char* id, float frac, float height = 26.f);
+    void drawVolumeSlider(float width);
     void drawTransport(float height = 36.f);
+    void drawNowPlayingInfo(const Track* tr);
+    void drawNowPlayingControls(float dur);
     float currentOffset() const;
     float displayOffset() const;
     float currentDuration() const;

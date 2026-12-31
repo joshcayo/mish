@@ -2,6 +2,12 @@
 #include <SFML/Audio.hpp>
 #include <SFML/Graphics/Texture.hpp>
 #include <memory>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 #include "imgui.h"
 #include "imgui-SFML.h"
 #include "visualizer.h"
@@ -282,10 +288,12 @@ static void addMergedFont(const std::vector<std::string>& candidates, float size
     }
 }
 
+ImFont* gUiBoldFont = nullptr;
+ImFont* gUiLogoFont = nullptr;
+
 void setupUiFonts()
 {
     ImGuiIO& io = ImGui::GetIO();
-    io.Fonts->AddFontDefault();
 
     static const ImWchar textRanges[] = {
         0x0100, 0x024F, // Latin Extended
@@ -303,18 +311,24 @@ void setupUiFonts()
         0
     };
 
-    std::vector<std::string> textFonts, symbolFonts, cjkFonts;
+    std::vector<std::string> textFonts, boldFonts, symbolFonts, cjkFonts;
 #ifdef _WIN32
     const char* winDir = std::getenv("WINDIR");
     const std::string fonts = std::string(winDir ? winDir : "C:\\Windows") + "\\Fonts\\";
     textFonts   = { fonts + "segoeui.ttf", fonts + "arial.ttf" };
+    boldFonts   = { fonts + "seguisb.ttf", fonts + "segoeuib.ttf", fonts + "arialbd.ttf" };
     symbolFonts = { fonts + "seguisym.ttf" };
     cjkFonts    = { fonts + "YuGothM.ttc", fonts + "msgothic.ttc", fonts + "meiryo.ttc" };
 #elif defined(__APPLE__)
     textFonts = {
-        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+        "/System/Library/Fonts/SFNS.ttf",
         "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
         "/Library/Fonts/Arial Unicode.ttf"
+    };
+    boldFonts = {
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf"
     };
     symbolFonts = textFonts;
     cjkFonts = {
@@ -325,7 +339,16 @@ void setupUiFonts()
     textFonts = {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/TTF/DejaVuSans.ttf"
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        "assets/fonts/DejaVuSans.ttf",
+        "fonts/DejaVuSans.ttf"
+    };
+    boldFonts = {
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+        "assets/fonts/DejaVuSans-Bold.ttf",
+        "fonts/DejaVuSans-Bold.ttf"
     };
     symbolFonts = textFonts;
     cjkFonts = {
@@ -335,14 +358,82 @@ void setupUiFonts()
     };
 #endif
 
+    auto loadPrimary = [&](const std::vector<std::string>& cands, float size) -> ImFont* {
+        for (const std::string& file : cands) {
+            std::error_code ec;
+            if (!fs::exists(fs::path(file), ec)) continue;
+            ImFontConfig fc;
+            fc.PixelSnapH = true;
+            if (ImFont* f = io.Fonts->AddFontFromFileTTF(file.c_str(), size, &fc)) return f;
+        }
+        return nullptr;
+    };
+
+    ImFont* primary = loadPrimary(textFonts, 15.0f);
+    if (!primary) primary = io.Fonts->AddFontDefault();
+    io.FontDefault = primary;
+
 #if defined(IMGUI_VERSION_NUM) && IMGUI_VERSION_NUM >= 19200
     const float mergedSize = 0.0f;
 #else
     const float mergedSize = 13.0f;
 #endif
-    addMergedFont(textFonts,   mergedSize, textRanges);
-    addMergedFont(symbolFonts, mergedSize, symbolRanges);
-    addMergedFont(cjkFonts,    mergedSize, io.Fonts->GetGlyphRangesJapanese());
+    if (primary) {
+        // Extended ranges are merged into the primary font.
+        addMergedFont(textFonts,   mergedSize, textRanges);
+        addMergedFont(symbolFonts, mergedSize, symbolRanges);
+        addMergedFont(cjkFonts,    mergedSize, io.Fonts->GetGlyphRangesJapanese());
+    }
+    gUiBoldFont = loadPrimary(boldFonts, 15.0f);
+    if (gUiBoldFont) {
+        addMergedFont(textFonts,   mergedSize, textRanges);
+        addMergedFont(symbolFonts, mergedSize, symbolRanges);
+        addMergedFont(cjkFonts,    mergedSize, io.Fonts->GetGlyphRangesJapanese());
+    }
+
+    // mish wordmark font: Dela Gothic One (the logo typeface). Regular UI text
+    // keeps using the system font above (Segoe UI, SFNS, DejaVu, ...).
+    auto loadLooseLogoFont = [&]() {
+        std::vector<std::string> logoFonts = {
+            "assets/fonts/DelaGothicOne-Regular.ttf",
+            "fonts/DelaGothicOne-Regular.ttf"
+        };
+        std::string exeDir = executableDir();
+        if (!exeDir.empty()) {
+            logoFonts.push_back(exeDir + "/assets/fonts/DelaGothicOne-Regular.ttf");
+            logoFonts.push_back(exeDir + "/../assets/fonts/DelaGothicOne-Regular.ttf");
+            logoFonts.push_back(exeDir + "/../Resources/fonts/DelaGothicOne-Regular.ttf");
+        }
+        for (const std::string& file : logoFonts) {
+            std::error_code ec;
+            if (!fs::exists(fs::path(file), ec)) continue;
+            ImFontConfig fc;
+            fc.PixelSnapH = true;
+            if (ImFont* f = io.Fonts->AddFontFromFileTTF(file.c_str(), 15.0f, &fc)) {
+                gUiLogoFont = f;
+                break;
+            }
+        }
+    };
+#ifdef _WIN32
+    // Windows builds embed the font as RCDATA resource 102 (resource.rc) so
+    // the exe never depends on a loose file next to it.
+    {
+        HRSRC hRes = FindResourceA(nullptr, MAKEINTRESOURCEA(102), RT_RCDATA);
+        if (hRes) {
+            HGLOBAL hGlob = LoadResource(nullptr, hRes);
+            DWORD sz = SizeOfResource(nullptr, hRes);
+            const void* data = hGlob ? LockResource(hGlob) : nullptr;
+            if (data && sz > 0) {
+                ImFontConfig fc;
+                fc.PixelSnapH = true;
+                fc.FontDataOwnedByAtlas = false; // resource memory lives in the exe image
+                gUiLogoFont = io.Fonts->AddFontFromMemoryTTF((void*)data, (int)sz, 15.0f, &fc);
+            }
+        }
+    }
+#endif
+    if (!gUiLogoFont) loadLooseLogoFont();
 
     if (!ImGui::SFML::UpdateFontTexture()) {
         std::cerr << "Warning: font texture update failed\n";

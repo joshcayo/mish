@@ -26,7 +26,7 @@ struct Config {
 
     // Theme: 0 Smoked, 1 AMOLED, 2 Clear
     int theme = 0;
-    bool accentFromArt = true;
+    bool accentFromArt = false;
     bool blurredBg = true;
     float bgBlur = 8.0f;     // blur strength 0..20
     float bgRadius = 16.0f;  // corner radius of artwork / cards 0..32

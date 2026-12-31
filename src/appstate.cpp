@@ -128,7 +128,10 @@ Config loadConfig()
     c.mishId = get("mish_id");
     c.layout = toInt(get("layout"), c.layout);
     c.theme = toInt(get("theme"), c.theme);
-    c.accentFromArt = toBool(get("accent_from_art", "1"));
+    c.accentFromArt = toBool(get("accent_from_art", "0"));
+    // One-time migration to the iOS-style shell: existing installs start with
+    // the Apple-red accent instead of the old art-derived lilac one.
+    if (!toBool(get("apple_ui", "0"))) c.accentFromArt = false;
     c.blurredBg = toBool(get("blurred_bg", "1"));
     c.bgBlur = toFloat(get("bg_blur"), c.bgBlur);
     c.bgRadius = toFloat(get("bg_radius"), c.bgRadius);
@@ -207,6 +210,7 @@ void saveConfig(const Config& c)
     f << "layout=" << c.layout << "\n";
     f << "theme=" << c.theme << "\n";
     f << "accent_from_art=" << fromBool(c.accentFromArt) << "\n";
+    f << "apple_ui=1\n";
     f << "blurred_bg=" << fromBool(c.blurredBg) << "\n";
     f << "bg_blur=" << fromFloat(c.bgBlur) << "\n";
     f << "bg_radius=" << fromFloat(c.bgRadius) << "\n";

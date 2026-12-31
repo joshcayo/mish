@@ -3,3 +3,6 @@
 
 // Define a binary raw data resource for SFML to load into memory
 101 RCDATA "mishicon.png"
+
+// Dela Gothic One (mish wordmark font), embedded so the exe needs no loose font file
+102 RCDATA "../assets/fonts/DelaGothicOne-Regular.ttf"
