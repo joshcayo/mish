@@ -24,7 +24,6 @@ LDFLAGS = \
 -lsfml-audio \
 -lsfml-system \
 -ltag \
--lcurl \
 -framework OpenGL \
 -framework Cocoa \
 -framework IOKit \
@@ -32,17 +31,8 @@ LDFLAGS = \
 
 SRCS = \
 mishplay.cpp \
-ui.cpp \
-appstate.cpp \
-audiofx.cpp \
-lyrics.cpp \
-lastfm.cpp \
-downloader.cpp \
-video.cpp \
 platform-mac.mm \
 visualizer.cpp \
-discordrpc.cpp \
-nowplaying_popup.cpp \
 imgui.cpp \
 imgui_draw.cpp \
 imgui_widgets.cpp \
