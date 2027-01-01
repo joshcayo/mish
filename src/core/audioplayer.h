@@ -49,6 +49,7 @@ public:
     QString artist() const { return m_artist; }
     QString album() const { return m_album; }
     QString artId() const { return m_artId; }
+    QString filePath() const { return m_currentPath; }
     double duration() const { return m_duration; }
     double position() const { return m_position; }
     QString positionText() const;

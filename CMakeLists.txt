@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick Qml Concurrent)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick Qml Concurrent Network)
 qt_standard_project_setup(REQUIRES 6.5)
 
 find_package(SFML 3 COMPONENTS Audio System REQUIRED)
@@ -35,6 +35,7 @@ set(MISH_SOURCES
     src/core/artprovider.cpp
     src/core/audioplayer.cpp
     src/core/library.cpp
+    src/core/lyricsengine.cpp
     src/core/visualizeritem.cpp
     src/core/discordrpc.cpp
     src/core/videopack.cpp
@@ -77,6 +78,7 @@ set(MISH_QML_FILES
     src/qml/Sidebar.qml
     src/qml/SpecialBackground.qml
     src/qml/ArtGradient.qml
+    src/qml/LyricsPanel.qml
 )
 
 set_source_files_properties(src/qml/App.qml src/qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -114,6 +116,7 @@ target_link_libraries(mish PRIVATE
     Qt6::Quick
     Qt6::Qml
     Qt6::Concurrent
+    Qt6::Network
     SFML::Audio
     SFML::System
     TagLib::tag

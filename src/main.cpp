@@ -1,6 +1,7 @@
 #include "core/artprovider.h"
 #include "core/audioplayer.h"
 #include "core/library.h"
+#include "core/lyricsengine.h"
 #include "core/specialmedia.h"
 #include "core/visualizeritem.h"
 
@@ -47,6 +48,7 @@ int main(int argc, char* argv[])
     mish::Library library(artProvider);
     mish::AudioPlayer player(&library);
     mish::SpecialMedia special(&player);
+    mish::LyricsEngine lyrics(&player);
 
     qmlRegisterUncreatableType<mish::AudioPlayer>("MishCore", 1, 0, "AudioPlayer",
                                                   QStringLiteral("AudioPlayer is exposed as 'player'"));
@@ -60,6 +62,7 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("library"), &library);
     engine.rootContext()->setContextProperty(QStringLiteral("player"), &player);
     engine.rootContext()->setContextProperty(QStringLiteral("special"), &special);
+    engine.rootContext()->setContextProperty(QStringLiteral("lyrics"), &lyrics);
     engine.rootContext()->setContextProperty(QStringLiteral("trackModel"), library.trackModel());
     engine.rootContext()->setContextProperty(QStringLiteral("albumModel"), library.albumModel());
     engine.rootContext()->setContextProperty(QStringLiteral("artistModel"), library.artistModel());

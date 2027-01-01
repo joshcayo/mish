@@ -11,34 +11,13 @@ Item {
 
     onVisibleChanged: if (!visible) closingOpacity = 0
 
-    Rectangle {
+    // Animated album-art gradient, the same one the Listen Now hero uses.
+    ArtGradient {
         anchors.fill: parent
         visible: !special.backgroundActive
-        color: "#08080c"
-    }
-
-    // Album art bleed: the cover fills the whole screen as a soft color wash.
-    // A fallback gradient in the album's colors shows before the art is ready.
-    Rectangle {
-        anchors.fill: parent
-        visible: !special.backgroundActive && bleed.status !== Image.Ready
-        gradient: Gradient {
-            orientation: Gradient.Vertical
-            GradientStop { position: 0.0; color: Theme.paletteFor(player.album + player.artist)[0] }
-            GradientStop { position: 0.6; color: Theme.paletteFor(player.album + player.artist)[1] }
-            GradientStop { position: 1.0; color: "#08080c" }
-        }
-    }
-
-    Image {
-        id: bleed
-        anchors.fill: parent
-        source: (player.artId.length > 0 && player.hasTrack) ? "image://art/blur|" + player.artId : ""
-        fillMode: Image.PreserveAspectCrop
-        smooth: true
-        opacity: 0.95
-        visible: !special.backgroundActive && status === Image.Ready
-        cache: false
+        radius: 0
+        artId: player.artId
+        seed: player.album + player.artist
     }
 
     // Special artist modes take over the whole screen background here too.
@@ -55,16 +34,16 @@ Item {
         color: "#4d000000"
     }
 
-    // Keep the top bar readable and let the color melt into dark at the bottom.
+    // Keep the top bar readable, melt the top into the gradient, fade the bottom.
     Rectangle {
         anchors.fill: parent
         visible: !special.backgroundActive
         gradient: Gradient {
             GradientStop { position: 0.0; color: "#5908080c" }
-            GradientStop { position: 0.22; color: "#1f08080c" }
-            GradientStop { position: 0.52; color: "#4d08080c" }
-            GradientStop { position: 0.8; color: "#c708080c" }
-            GradientStop { position: 1.0; color: "#fa08080c" }
+            GradientStop { position: 0.16; color: "#1a08080c" }
+            GradientStop { position: 0.55; color: "#2608080c" }
+            GradientStop { position: 0.85; color: "#9908080c" }
+            GradientStop { position: 1.0; color: "#e608080c" }
         }
     }
 
@@ -74,10 +53,10 @@ Item {
         visible: !special.backgroundActive
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: "#4d08080c" }
-            GradientStop { position: 0.22; color: "#0008080c" }
-            GradientStop { position: 0.78; color: "#0008080c" }
-            GradientStop { position: 1.0; color: "#4d08080c" }
+            GradientStop { position: 0.0; color: "#6608080c" }
+            GradientStop { position: 0.16; color: "#0008080c" }
+            GradientStop { position: 0.84; color: "#0008080c" }
+            GradientStop { position: 1.0; color: "#6608080c" }
         }
     }
 
@@ -110,170 +89,249 @@ Item {
         }
     }
 
-    Column {
+    // Left: cover, title, seek, controls, volume. Right: lyrics.
+    Row {
+        id: body
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: 16
-        width: Math.min(parent.width - 100, 660)
-        spacing: 0
+        anchors.verticalCenterOffset: 22
+        spacing: 48
 
-        Item {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 320
-            height: 320
+        readonly property real leftWidth: Math.min(440, root.width * 0.40)
+        readonly property real lyricsWidth: Math.min(540, root.width - leftWidth - spacing - 72)
 
-            Rectangle {
-                anchors.centerIn: parent
-                width: 304
-                height: 304
-                radius: 26
-                color: "#73000000"
-                scale: 1.035
+        Column {
+            anchors.verticalCenter: parent.verticalCenter
+            width: body.leftWidth
+            spacing: 0
+
+            Item {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 288
+                height: 288
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 272
+                    height: 272
+                    radius: 24
+                    color: "#73000000"
+                    scale: 1.035
+                }
+
+                Cover {
+                    anchors.fill: parent
+                    radius: 20
+                    artId: player.artId
+                    seed: player.album + player.artist
+                    liveVideo: true
+                }
             }
 
-            Cover {
-                anchors.fill: parent
-                radius: 22
-                artId: player.artId
-                seed: player.album + player.artist
-                liveVideo: true
-            }
-        }
-
-        Item { height: 24; width: 1 }
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: player.title
-            elide: Text.ElideRight
-            color: Theme.text
-            font.family: Theme.fontFamily
-            font.pixelSize: 26
-            font.weight: Font.Bold
-            font.letterSpacing: -0.4
-        }
-        Item { height: 6; width: 1 }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: player.artist
-            elide: Text.ElideRight
-            color: Theme.textDim
-            font.family: Theme.fontFamily
-            font.pixelSize: 17
-            font.weight: Font.Medium
-        }
-        Item { height: 4; width: 1 }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: player.album
-            elide: Text.ElideRight
-            color: Theme.textFaint
-            font.family: Theme.fontFamily
-            font.pixelSize: 13
-        }
-
-        Item { height: 22; width: 1 }
-
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(parent.width, 540)
-            spacing: 12
+            Item { height: 20; width: 1 }
 
             Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 44
-                text: player.positionText
-                color: Theme.textFaint
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: player.title
+                elide: Text.ElideRight
+                color: Theme.text
                 font.family: Theme.fontFamily
-                font.pixelSize: 12
-                font.features: { "tnum": 1 }
+                font.pixelSize: 26
+                font.weight: Font.Bold
+                font.letterSpacing: -0.4
             }
-            SeekBar {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - 116
-                maximum: player.duration
-                value: player.position
-                enabled: player.hasTrack && player.duration > 0
-                onSeek: (seconds) => player.seek(seconds)
-            }
+            Item { height: 6; width: 1 }
             Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 44
-                horizontalAlignment: Text.AlignRight
-                text: player.remainingText
-                color: Theme.textFaint
-                font.family: Theme.fontFamily
-                font.pixelSize: 12
-                font.features: { "tnum": 1 }
-            }
-        }
-
-        Item { height: 20; width: 1 }
-
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 26
-
-            IconButton {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "shuffle"
-                size: 38
-                iconSize: 20
-                active: player.shuffle
-                onClicked: player.toggleShuffle()
-            }
-            IconButton {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "prev"
-                size: 48
-                iconSize: 26
-                onClicked: player.previous()
-            }
-            PlayPauseButton {
-                anchors.verticalCenter: parent.verticalCenter
-                size: 62
-                playing: player.playing
-                onClicked: player.togglePlay()
-            }
-            IconButton {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: "next"
-                size: 48
-                iconSize: 26
-                onClicked: player.next()
-            }
-            IconButton {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: player.repeatMode === 2 ? "repeat1" : "repeat"
-                size: 38
-                iconSize: 21
-                active: player.repeatMode > 0
-                onClicked: player.cycleRepeat()
-            }
-        }
-
-        Item { height: 24; width: 1 }
-
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 10
-
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                name: player.volume <= 0.001 ? "mute" : (player.volume < 0.5 ? "volumeLow" : "volume")
-                size: 18
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: player.artist
+                elide: Text.ElideRight
                 color: Theme.textDim
+                font.family: Theme.fontFamily
+                font.pixelSize: 17
+                font.weight: Font.Medium
             }
-            VolumeSlider {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 150
-                value: player.volume
-                onMoved: (v) => player.volume = v
+            Item { height: 4; width: 1 }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: player.album
+                elide: Text.ElideRight
+                color: Theme.textFaint
+                font.family: Theme.fontFamily
+                font.pixelSize: 13
+            }
+
+            Item { height: 20; width: 1 }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(parent.width, 420)
+                spacing: 12
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 44
+                    text: player.positionText
+                    color: Theme.textFaint
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    font.features: { "tnum": 1 }
+                }
+                SeekBar {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 116
+                    maximum: player.duration
+                    value: player.position
+                    enabled: player.hasTrack && player.duration > 0
+                    onSeek: (seconds) => player.seek(seconds)
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 44
+                    horizontalAlignment: Text.AlignRight
+                    text: player.remainingText
+                    color: Theme.textFaint
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    font.features: { "tnum": 1 }
+                }
+            }
+
+            Item { height: 18; width: 1 }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 26
+
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "shuffle"
+                    size: 38
+                    iconSize: 20
+                    active: player.shuffle
+                    onClicked: player.toggleShuffle()
+                }
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "prev"
+                    size: 48
+                    iconSize: 26
+                    onClicked: player.previous()
+                }
+                PlayPauseButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 62
+                    playing: player.playing
+                    onClicked: player.togglePlay()
+                }
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "next"
+                    size: 48
+                    iconSize: 26
+                    onClicked: player.next()
+                }
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: player.repeatMode === 2 ? "repeat1" : "repeat"
+                    size: 38
+                    iconSize: 21
+                    active: player.repeatMode > 0
+                    onClicked: player.cycleRepeat()
+                }
+            }
+
+            Item { height: 22; width: 1 }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 10
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: player.volume <= 0.001 ? "mute" : (player.volume < 0.5 ? "volumeLow" : "volume")
+                    size: 18
+                    color: Theme.textDim
+                }
+                VolumeSlider {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 150
+                    value: player.volume
+                    onMoved: (v) => player.volume = v
+                }
+            }
+        }
+
+        // Lyrics card
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: body.lyricsWidth
+            height: Math.min(root.height - 150, 560)
+            radius: 24
+            color: "#2b08080c"
+            border.width: 1
+            border.color: Theme.hairlineStrong
+
+            Item {
+                anchors.fill: parent
+                anchors.margins: 24
+
+                Row {
+                    id: lyricsHeader
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: 18
+                    spacing: 8
+
+                    Text {
+                        text: "LYRICS"
+                        color: Theme.accent
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.5
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 70
+                        horizontalAlignment: Text.AlignRight
+                        text: lyrics.status === "loading" ? "Looking for lyrics…"
+                              : lyrics.status === "none" ? "No lyrics found"
+                              : lyrics.status === "plain" ? "Not synced"
+                              : lyrics.status === "synced" ? "Synced" : ""
+                        color: Theme.textFaint
+                        elide: Text.ElideRight
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                    }
+                }
+
+                LyricsPanel {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: lyricsHeader.bottom
+                    anchors.topMargin: 8
+                    anchors.bottom: parent.bottom
+                    visible: lyrics.lines.length > 0
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: lyrics.lines.length === 0
+                    width: parent.width - 40
+                    horizontalAlignment: Text.AlignHCenter
+                    text: lyrics.status === "loading" ? "Looking for lyrics…"
+                          : lyrics.status === "idle" ? "" : "No lyrics for this song."
+                    color: Theme.textDim
+                    wrapMode: Text.WordWrap
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 15
+                }
             }
         }
     }
