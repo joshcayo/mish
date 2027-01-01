@@ -21,10 +21,10 @@ QtObject {
     readonly property color textDim: light ? "#a6111114" : "#9eebebf5"
     readonly property color textFaint: light ? "#73111114" : "#5cebebf5"
 
-    // mish cyan accent
-    readonly property color accent: light ? "#0b6f8e" : "#4fdcff"
-    readonly property color accentSoft: light ? "#260b6f8e" : "#294fdcff"
-    readonly property color accentInk: light ? "#ffffff" : "#04252e"
+    // mish green accent
+    readonly property color accent: light ? "#1f7a3a" : "#a6e3a1"
+    readonly property color accentSoft: light ? "#261f7a3a" : "#29a6e3a1"
+    readonly property color accentInk: light ? "#ffffff" : "#102610"
 
     readonly property color hairline: light ? "#1a000000" : "#13ffffff"
     readonly property color hairlineStrong: light ? "#29000000" : "#21ffffff"

@@ -49,7 +49,7 @@ Item {
             radius: 13
             color: Theme.fieldBg
             border.width: 1
-            border.color: input.activeFocus ? "#8c4fdcff" : Theme.hairlineStrong
+            border.color: input.activeFocus ? "#8ca6e3a1" : Theme.hairlineStrong
             Behavior on border.color { ColorAnimation { duration: 120 } }
 
             Icon {
@@ -77,7 +77,7 @@ Item {
                 width: parent.width - 44 - 46
                 height: 30
                 color: Theme.text
-                selectionColor: "#734fdcff"
+                selectionColor: "#73a6e3a1"
                 selectedTextColor: Theme.text
                 font.family: Theme.fontFamily
                 font.pixelSize: 15

@@ -20,8 +20,8 @@ Rectangle {
         anchors.top: parent.top
         height: 180
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#0e4fdcff" }
-            GradientStop { position: 1.0; color: "#004fdcff" }
+            GradientStop { position: 0.0; color: "#0ea6e3a1" }
+            GradientStop { position: 1.0; color: "#00a6e3a1" }
         }
     }
 

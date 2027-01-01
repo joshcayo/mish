@@ -39,7 +39,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "visualizer"
                 size: 20
-                color: "#4fdcff"
+                color: "#a6e3a1"
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -78,7 +78,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: "Portal"
-                        color: !player.calmMode ? "#04252e" : "#9eebebf5"
+                        color: !player.calmMode ? "#102610" : "#9eebebf5"
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
@@ -98,7 +98,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: "Calm"
-                        color: player.calmMode ? "#04252e" : "#9eebebf5"
+                        color: player.calmMode ? "#102610" : "#9eebebf5"
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
                         font.weight: Font.DemiBold

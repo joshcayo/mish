@@ -18,7 +18,7 @@ Rectangle {
     opacity: enabled ? 1 : 0.4
 
     color: primary
-           ? (mouse.containsMouse ? "#86e8ff" : Theme.accent)
+           ? (mouse.containsMouse ? "#c2f0be" : Theme.accent)
            : (mouse.containsMouse ? Theme.buttonSoftHover : Theme.buttonSoft)
     border.width: primary ? 0 : 1
     border.color: Theme.hairlineStrong
