@@ -1,10 +1,10 @@
-
 name: Build macOS
 
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   build:
@@ -16,13 +16,11 @@ jobs:
           - label: Apple Silicon
             runner: macos-latest
             arch: arm64
-            binary: mishplayer-arm64
             artifact: MishPlayer-macOS-Apple-Silicon
 
           - label: Intel
             runner: macos-15-intel
             arch: x86_64
-            binary: mishplayer-x86_64
             artifact: MishPlayer-macOS-Intel
 
     runs-on: ${{ matrix.runner }}
@@ -32,204 +30,31 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install dependencies
-        run: brew install sfml taglib
+        run: brew install cmake ninja qt sfml taglib
 
       - name: Build Mish
-        working-directory: src
         run: |
           set -euo pipefail
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix qt);$(brew --prefix sfml);$(brew --prefix taglib)"
+          cmake --build build
 
-          brew_prefix="$(brew --prefix)"
-          echo "Homebrew prefix: $brew_prefix"
-          uname -m
-
-          make clean
-          make -f Makefile.macos \
-            ARCH=${{ matrix.arch }} \
-            BREW_PREFIX="$brew_prefix"
-
-          mkdir -p ../artifacts
-          cp "builds/${{ matrix.binary }}" \
-            "../artifacts/${{ matrix.binary }}"
-
-      - name: Stage executable
+      - name: Bundle and sign app
         run: |
           set -euo pipefail
-
-          APP="release/MishPlayer.app"
-          mkdir -p "$APP/Contents/MacOS"
-          mkdir -p "$APP/Contents/Frameworks"
-          mkdir -p "$APP/Contents/Resources"
-
-          cp "artifacts/${{ matrix.binary }}" \
-            "$APP/Contents/MacOS/mishplayer"
-
-          chmod +x "$APP/Contents/MacOS/mishplayer"
-
-      - name: Bundle dynamic libraries
-        run: |
-          set -euo pipefail
-
-          APP="release/MishPlayer.app"
-          FRAMEWORKS="$APP/Contents/Frameworks"
-          EXECUTABLE="$APP/Contents/MacOS/mishplayer"
-
-          if [ -d assets ]; then
-            cp -R assets/. "$APP/Contents/Resources/"
-          fi
-
-          # Copy every non-system library the executable or a bundled library
-          # links against, and repeat until nothing new is found. This catches
-          # the indirect Homebrew dependencies too (libFLAC, libvorbis, ...).
-          changed=1
-          while [ "$changed" = "1" ]; do
-            changed=0
-            for target in "$EXECUTABLE" "$FRAMEWORKS"/*.dylib; do
-              [ -f "$target" ] || continue
-
-              while IFS= read -r dep; do
-                [ -n "$dep" ] || continue
-                case "$dep" in
-                  /usr/lib/*|/System/Library/*|@*) continue ;;
-                esac
-
-                depname="$(basename "$dep")"
-                if [ ! -f "$FRAMEWORKS/$depname" ]; then
-                  echo "Bundling $depname (needed by $(basename "$target"))"
-                  cp -L "$dep" "$FRAMEWORKS/$depname"
-                  changed=1
-                fi
-              done < <(otool -L "$target" | awk 'NR > 1 {print $1}')
-            done
-          done
-
-          if ! compgen -G "$FRAMEWORKS/*.dylib" > /dev/null; then
-            echo "ERROR: No dynamic libraries were bundled."
-            exit 1
-          fi
-
-      - name: Create Info.plist
-        run: |
-          set -euo pipefail
-
-          cat > release/MishPlayer.app/Contents/Info.plist <<'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-              <key>CFBundleName</key>
-              <string>Mish Player</string>
-              <key>CFBundleDisplayName</key>
-              <string>Mish Player</string>
-              <key>CFBundleIdentifier</key>
-              <string>com.mish.player</string>
-              <key>CFBundleExecutable</key>
-              <string>mishplayer</string>
-              <key>CFBundlePackageType</key>
-              <string>APPL</string>
-              <key>LSMinimumSystemVersion</key>
-              <string>12.0</string>
-          </dict>
-          </plist>
-          EOF
-
-      - name: Fix dynamic library paths
-        run: |
-          set -euo pipefail
-
-          APP="release/MishPlayer.app"
-          EXECUTABLE="$APP/Contents/MacOS/mishplayer"
-          FRAMEWORKS="$APP/Contents/Frameworks"
-
-          install_name_tool \
-            -add_rpath "@executable_path/../Frameworks" \
-            "$EXECUTABLE" || true
-
-          chmod u+w "$EXECUTABLE" "$FRAMEWORKS"/*.dylib
-
-          for lib in "$FRAMEWORKS"/*.dylib; do
-            [ -f "$lib" ] || continue
-
-            LIBNAME="$(basename "$lib")"
-            install_name_tool -id "@rpath/$LIBNAME" "$lib"
-
-            while IFS= read -r old_path; do
-              [ -n "$old_path" ] || continue
-
-              DEP="$(basename "$old_path")"
-
-              if [ -f "$FRAMEWORKS/$DEP" ]; then
-                install_name_tool -change \
-                  "$old_path" "@rpath/$DEP" "$lib"
-              fi
-            done < <(
-              otool -L "$lib" |
-              awk 'NR > 1 {print $1}' |
-              grep -E '^(/opt/homebrew|/usr/local)/' || true
-            )
-          done
-
-          while IFS= read -r old_path; do
-            [ -n "$old_path" ] || continue
-
-            DEP="$(basename "$old_path")"
-
-            if [ -f "$FRAMEWORKS/$DEP" ]; then
-              install_name_tool -change \
-                "$old_path" "@rpath/$DEP" "$EXECUTABLE"
-            fi
-          done < <(
-            otool -L "$EXECUTABLE" |
-            awk 'NR > 1 {print $1}' |
-            grep -E '^(/opt/homebrew|/usr/local)/' || true
-          )
-
-    
-      - name: Code sign app
-        run: |
-          set -euo pipefail
-
-          APP="release/MishPlayer.app"
-          FRAMEWORKS="$APP/Contents/Frameworks"
-
-          # install_name_tool changes the load commands, which invalidates the
-          # signature the linker added. Apple Silicon kills apps with a bad
-          # signature on launch, so sign the libraries and the app again.
-          for lib in "$FRAMEWORKS"/*.dylib; do
-            [ -f "$lib" ] || continue
-            codesign --force --sign - "$lib"
-          done
-          codesign --force --sign - "$APP"
+          APP="build/mish.app"
+          test -d "$APP"
+          "$(brew --prefix qt)/bin/macdeployqt" "$APP" -always-overwrite
+          codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
-
-      - name: Verify architecture and package
-        run: |
-          set -euo pipefail
-
-          APP="release/MishPlayer.app"
-          EXECUTABLE="$APP/Contents/MacOS/mishplayer"
-          FRAMEWORKS="$APP/Contents/Frameworks"
-
-          plutil -lint "$APP/Contents/Info.plist"
-          test -x "$EXECUTABLE"
-
-          file "$EXECUTABLE"
-          lipo "$EXECUTABLE" -verify_arch "${{ matrix.arch }}"
-          otool -L "$EXECUTABLE"
-
-          # Fail the build if anything still points at Homebrew. A user without
-          # Homebrew would get "Library not loaded" and the app would not open.
-          if otool -L "$EXECUTABLE" "$FRAMEWORKS"/*.dylib | grep -E '^[[:space:]]*(/usr/local|/opt/homebrew)/'; then
-            echo "ERROR: Bundled binaries still link against Homebrew libraries."
-            exit 1
-          fi
-
-          ditto -c -k --sequesterRsrc --keepParent \
-            "$APP" \
-            "release/${{ matrix.artifact }}.zip"
-
+          mkdir -p release
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "release/${{ matrix.artifact }}.zip"
           echo "Package created. Mish was not launched."
 
+      - name: Verify ZIP archive
+        run: unzip -t "release/${{ matrix.artifact }}.zip"
 
       - name: Upload app
         uses: actions/upload-artifact@v4
@@ -237,8 +62,3 @@ jobs:
           name: ${{ matrix.artifact }}
           path: release/${{ matrix.artifact }}.zip
           if-no-files-found: error
-
-      - name: Verify ZIP archive
-        run: |
-          unzip -t "release/${{ matrix.artifact }}.zip"
-

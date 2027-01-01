@@ -17,7 +17,6 @@
 ![GitHub release](https://img.shields.io/github/v/release/joshcayo/mish?style=for-the-badge)
 ![GitHub stars](https://img.shields.io/github/stars/joshcayo/mish?style=for-the-badge)
 ![GitHub license](https://img.shields.io/github/license/joshcayo/mish?style=for-the-badge)
-![Platform](https://img.shields.io/badge/platform-Windows-blue?style=for-the-badge)
 ![Status](https://img.shields.io/badge/status-early%20beta-orange?style=for-the-badge)
 
 </div>
@@ -26,72 +25,63 @@
 
 > a minimalist music player, designed as a love letter to the 2000s.
 
-mish is a very light music player focused on simplicity, nostalgia, and aesthetic.
+mish is a light music player focused on simplicity, nostalgia, and aesthetic. The interface is built with Qt Quick (QML), with SFML Audio for playback and TagLib for metadata and album art.
 
 mish is currently in early ALPHA. If you find any bugs, don't hesitate to report!
+
 ---
 
 ## ✨ Features
 
-- sick ass visuals
+- modern desktop interface with a sidebar, album and artist pages, search, queue and a full Now Playing screen
+- two visualizer modes: Portal and Calm
+- special artist modes: Do It video artwork, Beauty Sleep video background, Smile Plus album wall and the Underscores / Jane Remover looks (toggle them in Settings)
 - automatic album art detection
-- playlist support(soon*)
-- automatic music folder scanning(You can use "Force Scan" to update your tracks; auto-scan is every 2 minutes)
-- MP3 / WAV / OGG support(id3 tags)
-- FLAC support (CONFIRMED!)
+- automatic music folder scanning (use "Scan now" in Settings to refresh; auto-scan is every 2 minutes)
+- MP3 / WAV / OGG support (ID3 tags)
+- FLAC support
+- shuffle, repeat (off / all / one), seek and volume
+- Discord Rich Presence
 - remembers your settings
-- lightweight desktop app (only 16MB!)
-
----
-
-## 📸 Screenshots
-
-<p align="center">
-<img src="assets/screenshot.png" width="700">
-</p>
+- first-run setup screen to pick your music folder
 
 ---
 
 ## 🚀 Getting Started
 
-### First launch/Setup
+### First launch
 
-mish has a first-time setup wizard.
+When you open mish for the first time, it asks you to choose your music folder.
+mish then scans that folder for music and saves the path to `mish_config.txt` in the
+folder you launched it from. Playback settings (volume, shuffle, repeat, visualizer
+mode) are saved with Qt Settings.
 
-when opening mish for the first time:
+### Build from source
 
-<p align="center">
-<img src="assets/mish_config.png" width="700">
-<img src="assets/imgui.png" width="700">
-</p>
-These are created on initial setup. i cannot stress that you **DON'T** delete them.
-Start by picking out your music folder, as listed here:
-<p align="center">
-<img src="assets/setup_gui.png" width="900">
-</p>
-then simply save your path:
-<p align="center">
-<img src="assets/selected.png" width="900">
-</p>
-and enjoy your music!
-<p align="center">
-<img src="assets/playergui.png" width="900">
-</p>
+You need CMake 3.21+, a C++17 compiler, Qt 6.5+ (Core, Gui, Quick, Qml, Concurrent),
+SFML 3 (Audio, System) and TagLib. On Linux you also need libcurl and OpenSSL.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+If Qt or SFML is installed in a custom prefix, pass it with
+`-DCMAKE_PREFIX_PATH="/path/to/qt;/path/to/sfml"`.
+
+Run the app from the folder that holds your music, or create `mish_config.txt`
+there with the music folder path on its single line.
+
+---
 
 ## 📁 Important Files
 
-please do not delete:
-
 ```
-imgui.ini
 mish_config.txt
 ```
 
-these files store things like:
-
-- playlist data
-- settings
-- automatic scanning information
+This file stores the path to your music folder. Do not delete it if you want mish
+to keep your library.
 
 ---
 
@@ -100,7 +90,7 @@ these files store things like:
 things planned for future versions:
 
 - [ ] better playlist management
-- [✓] more visual effects(visualizer/calm mode)
+- [✓] more visual effects (visualizer / calm mode)
 - [✓] improved album art handling
 - [ ] equalizer
 - [ ] customizable themes
@@ -126,5 +116,5 @@ thanks for trying it :)
 ---
 
 ## 📜 License
-mish is licensed under the GNU General License v3.
-see [LICENSE.TXT](license.txt) for details :P
+mish is licensed under the GNU General Public License v3.
+see [LICENSE.TXT](LICENSE.txt) for details :P

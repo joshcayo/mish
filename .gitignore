@@ -1,3 +1,6 @@
 *.o
 builds/
 *.exe
+screenshots/
+mobile-ref/
+*.mp3
