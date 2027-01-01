@@ -76,6 +76,7 @@ set(MISH_QML_FILES
     src/qml/QueuePanel.qml
     src/qml/Sidebar.qml
     src/qml/SpecialBackground.qml
+    src/qml/ArtGradient.qml
 )
 
 set_source_files_properties(src/qml/App.qml src/qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)

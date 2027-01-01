@@ -44,12 +44,11 @@ Item {
                 width: parent.width
                 height: 256
 
-                Backdrop {
+                ArtGradient {
                     anchors.fill: parent
                     radius: 20
                     artId: player.artId
                     seed: player.album + player.artist
-                    strength: 0.7
                 }
 
                 Rectangle {

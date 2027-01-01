@@ -150,6 +150,9 @@ public:
     Q_INVOKABLE QVariantList albumIndexes(const QString& key) const;
     Q_INVOKABLE QVariantList allIndexes() const;
 
+    // Three quick accent colours for a cover (empty list when the art is missing).
+    Q_INVOKABLE QVariantList artPalette(const QString& artId) const;
+
     Q_INVOKABLE QVariantMap artistInfo(const QString& name) const;
     Q_INVOKABLE QVariantList artistTracks(const QString& name) const;
     Q_INVOKABLE QVariantList artistIndexes(const QString& name) const;

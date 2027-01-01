@@ -4,6 +4,9 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QUrl>
+#include <QVector>
+
+#include <algorithm>
 
 ArtProvider::ArtProvider()
     : QQuickImageProvider(QQuickImageProvider::Image)
@@ -17,6 +20,7 @@ void ArtProvider::setCover(const QString& id, const QImage& image)
     QMutexLocker lock(&m_mutex);
     m_covers.insert(id, image);
     m_blurCache.remove(id);
+    m_paletteCache.remove(id);
 }
 
 void ArtProvider::clear()
@@ -25,6 +29,133 @@ void ArtProvider::clear()
     m_covers.clear();
     m_blurCache.clear();
     m_roundedCache.clear();
+    m_paletteCache.clear();
+}
+
+QVariantList ArtProvider::palette(const QString& id) const
+{
+    if (id.isEmpty())
+        return {};
+    QMutexLocker lock(&m_mutex);
+    auto cached = m_paletteCache.find(id);
+    if (cached != m_paletteCache.end())
+        return *cached;
+    auto cover = m_covers.find(id);
+    if (cover == m_covers.end())
+        return {};
+    const QVariantList result = makePalette(*cover);
+    m_paletteCache.insert(id, result);
+    return result;
+}
+
+QVariantList ArtProvider::makePalette(const QImage& source)
+{
+    if (source.isNull())
+        return {};
+    // 24x24 sample is 576 pixels: quick enough to run on demand.
+    const QImage tiny = source.scaled(24, 24, Qt::IgnoreAspectRatio, Qt::FastTransformation)
+                            .convertToFormat(QImage::Format_ARGB32);
+
+    double weight[13] = {};
+    double sumR[13] = {};
+    double sumG[13] = {};
+    double sumB[13] = {};
+
+    for (int y = 0; y < tiny.height(); ++y) {
+        const QRgb* line = reinterpret_cast<const QRgb*>(tiny.constScanLine(y));
+        for (int x = 0; x < tiny.width(); ++x) {
+            const QRgb px = line[x];
+            if (qAlpha(px) < 128)
+                continue;
+            const QColor c = QColor::fromRgb(px);
+            float h = 0.0f, s = 0.0f, v = 0.0f, a = 0.0f;
+            c.getHsvF(&h, &s, &v, &a);
+            if (v < 0.05f)
+                continue;
+            int bin = 12;
+            double w = (0.2 + v) * 0.35;
+            if (s >= 0.12f) {
+                bin = int(h * 12.0f) % 12;
+                if (bin < 0)
+                    bin += 12;
+                w = (0.2 + s) * (0.15 + v);
+            }
+            weight[bin] += w;
+            sumR[bin] += c.redF() * w;
+            sumG[bin] += c.greenF() * w;
+            sumB[bin] += c.blueF() * w;
+        }
+    }
+
+    struct Bucket {
+        double weight;
+        QColor color;
+    };
+    QVector<Bucket> buckets;
+    for (int b = 0; b < 13; ++b) {
+        if (weight[b] > 0.0) {
+            buckets.push_back({weight[b],
+                               QColor::fromRgbF(sumR[b] / weight[b], sumG[b] / weight[b],
+                                                sumB[b] / weight[b])});
+        }
+    }
+    std::sort(buckets.begin(), buckets.end(), [](const Bucket& lhs, const Bucket& rhs) {
+        return lhs.weight > rhs.weight;
+    });
+
+    QVector<QColor> chosen;
+    for (const Bucket& bucket : buckets) {
+        if (chosen.size() >= 3)
+            break;
+        bool close = false;
+        for (const QColor& existing : chosen) {
+            const int dr = bucket.color.red() - existing.red();
+            const int dg = bucket.color.green() - existing.green();
+            const int db = bucket.color.blue() - existing.blue();
+            if (dr * dr + dg * dg + db * db < 5500) {
+                close = true;
+                break;
+            }
+        }
+        if (!close)
+            chosen.push_back(bucket.color);
+    }
+
+    // Make sure we always have three stops: derive shades from the first colour.
+    while (chosen.size() < 3) {
+        const QColor base = chosen.isEmpty() ? QColor(QStringLiteral("#243b7a")) : chosen.first();
+        float h = 0.0f, s = 0.0f, v = 0.0f, a = 0.0f;
+        base.getHsvF(&h, &s, &v, &a);
+        if (h < 0.0f) {
+            h = 0.58f;
+            s = 0.45f;
+            v = 0.45f;
+        }
+        if (chosen.size() == 1) {
+            s = qMin(1.0f, s * 1.1f + 0.08f);
+            v = qBound(0.22f, v * 1.3f + 0.05f, 0.72f);
+        } else {
+            v = qBound(0.16f, v * 0.72f, 0.55f);
+        }
+        chosen.push_back(QColor::fromHsvF(h, s, v));
+    }
+
+    QVariantList result;
+    result.reserve(3);
+    for (QColor c : chosen) {
+        float h = 0.0f, s = 0.0f, v = 0.0f, a = 0.0f;
+        c.getHsvF(&h, &s, &v, &a);
+        if (h >= 0.0f) {
+            if (s > 0.05f)
+                s = qMin(1.0f, s * 1.3f + 0.08f);
+            v = qBound(0.28f, v, 0.66f);
+            if (s <= 0.05f)
+                v = qBound(0.28f, v, 0.45f);
+            c = QColor::fromHsvF(h, s, v);
+        }
+        result.append(c);
+    }
+    return result;
 }
 
 bool ArtProvider::hasCover(const QString& id) const

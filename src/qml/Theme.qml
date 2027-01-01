@@ -40,9 +40,9 @@ QtObject {
     readonly property color playIcon: light ? "#f5f5f7" : "#0c0c10"
 
     // Shade overlays over artwork / special backgrounds
-    readonly property color heroLeft: light ? "#ccf2f2ee" : "#e608080c"
-    readonly property color heroMid: light ? "#80f2f2ee" : "#6b08080c"
-    readonly property color heroRight: light ? "#b3f2f2ee" : "#9e08080c"
+    readonly property color heroLeft: light ? "#ccf2f2ee" : "#8c08080c"
+    readonly property color heroMid: light ? "#80f2f2ee" : "#2608080c"
+    readonly property color heroRight: light ? "#b3f2f2ee" : "#5908080c"
     readonly property color headerShadeTop: light ? "#b3f2f2ee" : "#4c08080c"
     readonly property color headerShadeMid: light ? "#66f2f2ee" : "#990b0b0f"
 

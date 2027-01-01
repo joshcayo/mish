@@ -356,6 +356,13 @@ QString Library::totalDurationText() const
     return formatLongDuration(total);
 }
 
+QVariantList Library::artPalette(const QString& artId) const
+{
+    if (!m_artProvider || artId.isEmpty())
+        return {};
+    return m_artProvider->palette(artId);
+}
+
 int Library::indexOfPath(const QString& fullPath) const
 {
     for (int i = 0; i < m_tracks.size(); ++i) {
