@@ -70,10 +70,8 @@ Window {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "mish"
                     color: Theme.text
-                    font.family: Theme.fontFamily
+                    font.family: Theme.brandFontFamily
                     font.pixelSize: 34
-                    font.weight: Font.Bold
-                    font.letterSpacing: -0.9
                 }
 
                 Text {

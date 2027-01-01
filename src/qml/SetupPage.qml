@@ -45,10 +45,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "mish"
             color: Theme.text
-            font.family: Theme.fontFamily
+            font.family: Theme.brandFontFamily
             font.pixelSize: 42
-            font.weight: Font.Bold
-            font.letterSpacing: -1.2
         }
 
         Item { height: 6; width: 1 }

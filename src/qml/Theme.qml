@@ -47,6 +47,7 @@ QtObject {
     readonly property color headerShadeMid: light ? "#66f2f2ee" : "#990b0b0f"
 
     readonly property string fontFamily: "Inter"
+    readonly property string brandFontFamily: "Dela Gothic One"
     readonly property int sidebarWidth: 226
     readonly property int playerHeight: 88
     readonly property real pagePadding: 34

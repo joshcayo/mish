@@ -57,10 +57,9 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: "mish"
             color: Theme.text
-            font.family: Theme.fontFamily
-            font.pixelSize: 21
-            font.weight: Font.Bold
-            font.letterSpacing: -0.5
+            font.family: Theme.brandFontFamily
+            font.pixelSize: 20
+            font.letterSpacing: 0
         }
     }
 

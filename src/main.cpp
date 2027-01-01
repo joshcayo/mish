@@ -36,7 +36,8 @@ int main(int argc, char* argv[])
         QStringLiteral(":/fonts/Inter-Regular.ttf"),
         QStringLiteral(":/fonts/Inter-Medium.ttf"),
         QStringLiteral(":/fonts/Inter-SemiBold.ttf"),
-        QStringLiteral(":/fonts/Inter-Bold.ttf")
+        QStringLiteral(":/fonts/Inter-Bold.ttf"),
+        QStringLiteral(":/fonts/DelaGothicOne-Regular.ttf")
     };
     for (const QString& file : fontFiles) {
         const int id = QFontDatabase::addApplicationFont(file);
