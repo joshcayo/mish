@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick Qml Concurrent)
-qt_standard_project_setup()
+qt_standard_project_setup(REQUIRES 6.5)
 
 find_package(SFML 3 COMPONENTS Audio System REQUIRED)
 
@@ -90,6 +90,7 @@ target_include_directories(mish PRIVATE
 qt_add_qml_module(mish
     URI Mish
     VERSION 1.0
+    RESOURCE_PREFIX /qt/qml
     QML_FILES ${MISH_QML_FILES}
 )
 

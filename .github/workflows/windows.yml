@@ -106,6 +106,9 @@ jobs:
           test -f "$APP_DIR/qml/QtQuick/qmldir"
           test -f "$APP_DIR/imageformats/qsvg.dll"
 
+          # The Mish QML module must live in the default import path, or loadFromModule fails.
+          strings "$APP_DIR/mish.exe" | grep -F 'prefer :/qt/qml/Mish/' >/dev/null
+
       - name: Package ZIP
         run: |
           set -euo pipefail
