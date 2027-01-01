@@ -1,0 +1,122 @@
+name: Build Windows
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Windows x64
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-tools
+            mingw-w64-ucrt-x86_64-sfml
+            mingw-w64-ucrt-x86_64-taglib
+            zip
+            unzip
+
+      - name: Build Mish
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Bundle app and DLLs
+        run: |
+          set -euo pipefail
+          APP_DIR="release/MishPlayer"
+          mkdir -p "$APP_DIR"
+          cp build/mish.exe "$APP_DIR/"
+
+          QML_DIR="$MINGW_PREFIX/share/qt6/qml"
+          export PATH="$MINGW_PREFIX/share/qt6/bin:$PATH"
+          export QT_PLUGIN_PATH="$MINGW_PREFIX/share/qt6/plugins"
+          export QML_IMPORT_PATH="$QML_DIR"
+          export QML2_IMPORT_PATH="$QML_DIR"
+
+          DEPLOYQT=""
+          for candidate in windeployqt6 windeployqt-qt6 windeployqt; do
+            if command -v "$candidate" >/dev/null 2>&1; then
+              DEPLOYQT="$candidate"
+              break
+            fi
+          done
+          test -n "$DEPLOYQT"
+          "$DEPLOYQT" --release --no-translations \
+            --qmldir src/qml --qmlimport "$QML_DIR" \
+            --dir "$APP_DIR" "$APP_DIR/mish.exe"
+
+          # Copy the libs windeployqt misses (SFML, TagLib, FLAC, Vorbis, compiler runtime).
+          mapfile -t SEARCH_DIRS < <(printf '%s\n' "$MINGW_PREFIX/bin" "$MINGW_PREFIX/share/qt6/bin")
+          for pass in 1 2 3 4; do
+            added=0
+            while IFS= read -r -d '' file; do
+              while IFS= read -r line; do
+                name="${line#*DLL Name: }"
+                name="${name//$'\r'/}"
+                name="${name// /}"
+                [ -n "$name" ] || continue
+                [ -f "$APP_DIR/$name" ] && continue
+                for dir in "${SEARCH_DIRS[@]}"; do
+                  if [ -f "$dir/$name" ]; then
+                    cp "$dir/$name" "$APP_DIR/$name"
+                    added=$((added + 1))
+                    break
+                  fi
+                done
+              done < <(objdump -p "$file" 2>/dev/null | grep 'DLL Name:' || true)
+            done < <(find "$APP_DIR" -type f \( -name '*.exe' -o -name '*.dll' \) -print0)
+            [ "$added" -eq 0 ] && break
+          done
+
+          # Tell Qt where the bundled plugins and QML modules are.
+          cat > "$APP_DIR/qt.conf" <<'EOF'
+          [Paths]
+          Prefix = .
+          Plugins = .
+          QmlImports = qml
+          EOF
+
+          echo "Bundled Qt DLLs:"
+          ls "$APP_DIR"/Qt6*.dll
+          echo "Platform plugin:"
+          ls "$APP_DIR"/platforms/qwindows.dll
+          echo "QML modules:"
+          test -f "$APP_DIR/qml/QtQuick/qmldir"
+          test -f "$APP_DIR/imageformats/qsvg.dll"
+
+      - name: Package ZIP
+        run: |
+          set -euo pipefail
+          cd release
+          zip -r -q MishPlayer-Windows-x64.zip MishPlayer
+          unzip -t MishPlayer-Windows-x64.zip
+          echo "Package created. Mish was not launched."
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: MishPlayer-Windows-x64
+          path: release/MishPlayer-Windows-x64.zip
+          if-no-files-found: error
