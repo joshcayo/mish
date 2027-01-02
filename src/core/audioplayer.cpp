@@ -9,6 +9,8 @@
 
 #include <QSettings>
 
+#include <SFML/Audio/PlaybackDevice.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -58,6 +60,18 @@ AudioPlayer::AudioPlayer(Library* library, QObject* parent)
     m_shuffle = m_settings.value(QStringLiteral("shuffle"), false).toBool();
     m_repeatMode = qBound(0, m_settings.value(QStringLiteral("repeat"), 0).toInt(), 2);
     m_calmMode = m_settings.value(QStringLiteral("calmMode"), false).toBool();
+
+    // 5-band equalizer settings
+    m_eqSettings = std::make_shared<eq::Settings>();
+    m_eqEnabled = m_settings.value(QStringLiteral("eqEnabled"), false).toBool();
+    const QVariantList eqStored = m_settings.value(QStringLiteral("eqBands")).toList();
+    for (int i = 0; i < eq::kBandCount; ++i) {
+        float gain = i < eqStored.size() ? eqStored.at(i).toFloat() : 0.0f;
+        gain = qBound(-eq::kMaxGainDb, gain, eq::kMaxGainDb);
+        m_eqGains[i] = gain;
+        m_eqSettings->gains[i].store(gain, std::memory_order_relaxed);
+    }
+    m_eqSettings->enabled.store(m_eqEnabled, std::memory_order_relaxed);
 
     connect(m_library, &Library::libraryChanged, this, &AudioPlayer::onLibraryChanged);
 
@@ -278,6 +292,7 @@ void AudioPlayer::loadTrack(const QString& path, bool autoPlay)
     if (m_loaded) {
         m_sound.emplace(m_buffer);
         m_sound->setVolume(float(m_volume * 100.0));
+        attachEqualizer();
     }
     syncMetadata();
     emit currentChanged();
@@ -293,6 +308,22 @@ void AudioPlayer::loadTrack(const QString& path, bool autoPlay)
         updatePresence();
     }
     emit queueChanged();
+}
+
+void AudioPlayer::attachEqualizer()
+{
+    if (!m_sound || !m_eqSettings)
+        return;
+    // The effect runs at the output device's sample rate, which may differ from the file.
+    const unsigned int deviceRate = sf::PlaybackDevice::getDeviceSampleRate().value_or(48000u);
+    auto processor = std::make_shared<eq::Processor>(m_eqSettings, static_cast<float>(deviceRate));
+    m_sound->setEffectProcessor(
+        [processor](const float* inputFrames, unsigned int& inputFrameCount, float* outputFrames,
+                    unsigned int& outputFrameCount, unsigned int frameChannelCount) {
+            processor->process(inputFrames, outputFrames, inputFrameCount, outputFrameCount,
+                               frameChannelCount);
+            inputFrameCount = outputFrameCount;
+        });
 }
 
 void AudioPlayer::playInternal()
@@ -369,6 +400,8 @@ void AudioPlayer::togglePlay()
     } else {
         if (m_duration > 0.0 && m_position >= m_duration - 0.05) {
             m_sound->setPlayingOffset(sf::seconds(0.0f));
+            if (m_eqSettings)
+                m_eqSettings->resetCounter.fetch_add(1, std::memory_order_relaxed);
             m_position = 0.0;
             emit positionChanged();
         }
@@ -414,6 +447,8 @@ void AudioPlayer::seek(double seconds)
         return;
     const double target = qBound(0.0, seconds, qMax(0.0, m_duration));
     m_sound->setPlayingOffset(sf::seconds(float(target)));
+    if (m_eqSettings)
+        m_eqSettings->resetCounter.fetch_add(1, std::memory_order_relaxed);
     m_position = target;
     emit positionChanged();
     updatePresence();
@@ -471,6 +506,58 @@ void AudioPlayer::setCalmMode(bool enabled)
     emit calmModeChanged();
 }
 
+QVariantList AudioPlayer::eqBands() const
+{
+    QVariantList list;
+    list.reserve(eq::kBandCount);
+    for (float g : m_eqGains)
+        list.push_back(g);
+    return list;
+}
+
+void AudioPlayer::setEqEnabled(bool enabled)
+{
+    if (m_eqEnabled == enabled || !m_eqSettings)
+        return;
+    m_eqEnabled = enabled;
+    m_eqSettings->enabled.store(enabled, std::memory_order_relaxed);
+    m_eqSettings->resetCounter.fetch_add(1, std::memory_order_relaxed);
+    m_settings.setValue(QStringLiteral("eqEnabled"), m_eqEnabled);
+    emit eqChanged();
+}
+
+void AudioPlayer::setEqBand(int band, double gainDb)
+{
+    if (!m_eqSettings || band < 0 || band >= eq::kBandCount)
+        return;
+    const float gain = static_cast<float>(qBound(double(-eq::kMaxGainDb), gainDb, double(eq::kMaxGainDb)));
+    if (std::abs(gain - m_eqGains[band]) < 0.001f)
+        return;
+    m_eqGains[band] = gain;
+    m_eqSettings->gains[band].store(gain, std::memory_order_relaxed);
+
+    QVariantList stored;
+    for (float g : m_eqGains)
+        stored.push_back(g);
+    m_settings.setValue(QStringLiteral("eqBands"), stored);
+    emit eqChanged();
+}
+
+void AudioPlayer::resetEq()
+{
+    if (!m_eqSettings)
+        return;
+    QVariantList stored;
+    for (int i = 0; i < eq::kBandCount; ++i) {
+        m_eqGains[i] = 0.0f;
+        m_eqSettings->gains[i].store(0.0f, std::memory_order_relaxed);
+        stored.push_back(0.0f);
+    }
+    m_eqSettings->resetCounter.fetch_add(1, std::memory_order_relaxed);
+    m_settings.setValue(QStringLiteral("eqBands"), stored);
+    emit eqChanged();
+}
+
 void AudioPlayer::jumpToQueue(int queuePos)
 {
     if (queuePos < 0 || queuePos >= m_queue.size())
@@ -510,6 +597,8 @@ void AudioPlayer::handleTrackEnd()
     if (m_repeatMode == 2 && m_sound) {
         // Repeat one: restart the same song.
         m_sound->setPlayingOffset(sf::seconds(0.0f));
+        if (m_eqSettings)
+            m_eqSettings->resetCounter.fetch_add(1, std::memory_order_relaxed);
         m_sound->play();
         m_position = 0.0;
         emit positionChanged();

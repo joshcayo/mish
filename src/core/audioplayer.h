@@ -1,5 +1,6 @@
 #pragma once
 
+#include "equalizer.h"
 #include "library.h"
 
 #include <QObject>
@@ -35,6 +36,8 @@ class AudioPlayer : public QObject
     Q_PROPERTY(bool shuffle READ shuffle WRITE setShuffle NOTIFY shuffleChanged)
     Q_PROPERTY(int repeatMode READ repeatMode WRITE setRepeatMode NOTIFY repeatModeChanged)
     Q_PROPERTY(bool calmMode READ calmMode WRITE setCalmMode NOTIFY calmModeChanged)
+    Q_PROPERTY(bool eqEnabled READ eqEnabled WRITE setEqEnabled NOTIFY eqChanged)
+    Q_PROPERTY(QVariantList eqBands READ eqBands NOTIFY eqChanged)
     Q_PROPERTY(int queueCount READ queueCount NOTIFY queueChanged)
     Q_PROPERTY(int queuePosition READ queuePosition NOTIFY queueChanged)
 
@@ -58,6 +61,8 @@ public:
     bool shuffle() const { return m_shuffle; }
     int repeatMode() const { return m_repeatMode; }
     bool calmMode() const { return m_calmMode; }
+    bool eqEnabled() const { return m_eqEnabled; }
+    QVariantList eqBands() const;
     int queueCount() const { return m_queue.size(); }
     int queuePosition() const { return m_queuePos; }
 
@@ -73,6 +78,9 @@ public:
     Q_INVOKABLE void cycleRepeat();
     Q_INVOKABLE void setRepeatMode(int mode);
     Q_INVOKABLE void setCalmMode(bool enabled);
+    Q_INVOKABLE void setEqEnabled(bool enabled);
+    Q_INVOKABLE void setEqBand(int band, double gainDb);
+    Q_INVOKABLE void resetEq();
     Q_INVOKABLE QVariantList upNext() const;
     Q_INVOKABLE void jumpToQueue(int queuePos);
 
@@ -93,6 +101,7 @@ signals:
     void shuffleChanged();
     void repeatModeChanged();
     void calmModeChanged();
+    void eqChanged();
     void queueChanged();
 
 private slots:
@@ -101,6 +110,7 @@ private slots:
 
 private:
     void loadTrack(const QString& path, bool autoPlay);
+    void attachEqualizer();
     void playInternal();
     void handleTrackEnd();
     void rebuildQueue(bool shuffle);
@@ -132,6 +142,11 @@ private:
     bool m_shuffle = false;
     int m_repeatMode = 0; // 0 off, 1 all, 2 one
     bool m_calmMode = false;
+
+    // 5-band equalizer
+    std::shared_ptr<eq::Settings> m_eqSettings;
+    bool m_eqEnabled = false;
+    std::array<float, eq::kBandCount> m_eqGains{};
 
     QVector<QString> m_baseQueue; // unshuffled order
     QVector<QString> m_queue;     // actual play order

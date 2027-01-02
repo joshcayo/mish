@@ -316,6 +316,135 @@ Item {
             Item { height: 26; width: 1 }
 
             Text {
+                text: "EQUALIZER"
+                color: Theme.textFaint
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+                font.letterSpacing: 1.4
+            }
+
+            Item { height: 10; width: 1 }
+
+            Rectangle {
+                width: parent.width
+                height: eqColumn.implicitHeight + 40
+                radius: 16
+                color: Theme.card
+                border.width: 1
+                border.color: Theme.hairline
+
+                Column {
+                    id: eqColumn
+                    x: 22
+                    y: 20
+                    width: parent.width - 44
+                    spacing: 0
+
+                    Row {
+                        width: parent.width
+                        spacing: 16
+
+                        Column {
+                            id: eqCol
+                            width: parent.width - 52 - 16
+                            spacing: 4
+
+                            Text {
+                                text: "5-band equalizer"
+                                color: Theme.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 15
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                width: parent.width
+                                text: "Boost or cut five frequency bands. Changes apply while the song plays."
+                                wrapMode: Text.WordWrap
+                                color: Theme.textDim
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 13
+                            }
+                        }
+
+                        Rectangle {
+                            width: 52
+                            height: 30
+                            radius: 15
+                            y: Math.max(0, (eqCol.height - height) / 2)
+                            color: player.eqEnabled ? Theme.accent : Theme.toggleOff
+                            Behavior on color { ColorAnimation { duration: 140 } }
+
+                            Rectangle {
+                                width: 24
+                                height: 24
+                                radius: 12
+                                y: 3
+                                x: player.eqEnabled ? 25 : 3
+                                color: "#ffffff"
+                                Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: player.setEqEnabled(!player.eqEnabled)
+                            }
+                        }
+                    }
+
+                    Item { height: 18; width: 1 }
+
+                    Row {
+                        width: parent.width
+                        spacing: 0
+                        opacity: player.eqEnabled ? 1 : 0.45
+
+                        Repeater {
+                            model: 5
+                            delegate: EqSlider {
+                                readonly property var bandLabels: ["60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"]
+                                width: parent.width / 5
+                                label: bandLabels[index]
+                                value: player.eqBands[index]
+                                onMoved: (gainDb) => player.setEqBand(index, gainDb)
+                            }
+                        }
+                    }
+
+                    Item { height: 12; width: 1 }
+
+                    Item {
+                        width: parent.width
+                        height: resetButton.height
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - resetButton.width - 12
+                            text: player.eqEnabled
+                                  ? "Drag a slider. Double-click one to reset it."
+                                  : "Turn on the equalizer to use the bands."
+                            elide: Text.ElideRight
+                            color: Theme.textFaint
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                        }
+
+                        PillButton {
+                            id: resetButton
+                            primary: false
+                            label: "Reset"
+                            buttonHeight: 30
+                            anchors.right: parent.right
+                            onClicked: player.resetEq()
+                        }
+                    }
+                }
+            }
+
+            Item { height: 26; width: 1 }
+
+            Text {
                 text: "VISUAL EFFECTS"
                 color: Theme.textFaint
                 font.family: Theme.fontFamily

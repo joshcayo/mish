@@ -57,6 +57,7 @@ set(MISH_QML_FILES
     src/qml/ArtistCard.qml
     src/qml/SeekBar.qml
     src/qml/VolumeSlider.qml
+    src/qml/EqSlider.qml
     src/qml/PlayPauseButton.qml
     src/qml/SidebarItem.qml
     src/qml/EqBars.qml

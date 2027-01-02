@@ -92,7 +92,7 @@ things planned for future versions:
 - [ ] better playlist management
 - [✓] more visual effects (visualizer / calm mode)
 - [✓] improved album art handling
-- [ ] equalizer
+- [✓] equalizer
 - [ ] customizable themes
 - [ ] more audio formats
 - [✓] Linux support
