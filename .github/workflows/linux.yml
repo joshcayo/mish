@@ -35,7 +35,11 @@ jobs:
             build-essential pkg-config patchelf file \
             libgl1-mesa-dev libegl1-mesa-dev \
             libcurl4-openssl-dev libtag1-dev zlib1g-dev \
-            libxkbcommon0 xkb-data
+            libxkbcommon0 libxkbcommon-x11-0 xkb-data \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shm0 libxcb-sync1 \
+            libxcb-xfixes0 libxcb-xinerama0 libxcb-xkb1 libxcb-shape0 \
+            libxcb-glx0 libxcb-xinput0 libxcb-xrm0
           python3 -m pip install --user aqtinstall cmake ninja
 
       - name: Install Qt
