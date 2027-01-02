@@ -31,37 +31,11 @@ Item {
             Item { height: 6; width: 1 }
 
             Text {
-				id: randomSayingText
-				text: ""
-				color: Theme.textDim
-				font.family: Theme.fontFamily
-				font.pixelSize: 14
-
-				Component.onCompleted: {
-					var xhr = new XMLHttpRequest();
-					xhr.open("GET", "qrc:/homepagesayings.txt");
-					xhr.onreadystatechange = function() {
-						if (xhr.readyState === XMLHttpRequest.DONE) {
-							if (xhr.status === 200 || xhr.status === 0) {
-								var lines = xhr.responseText.split(/\r?\n/)
-									.map(function(line) {
-										return line.trim().replace(/^"|"$/g, "");
-									})
-									.filter(function(line) {
-										return line.length > 0;
-									});
-
-								if (lines.length > 0) {
-									var randomIndex = Math.floor(Math.random() * lines.length);
-									randomSayingText.text = lines[randomIndex];
-								}
-							}
-						}
-					};
-					xhr.send();
-				}
-			}
-
+                text: SayingHelper.randomSaying()
+                color: Theme.textDim
+                font.family: Theme.fontFamily
+                font.pixelSize: 14
+            }
 
             Item { height: 24; width: 1 }
 

@@ -5,6 +5,7 @@
 #include "core/specialmedia.h"
 #include "core/visualizeritem.h"
 
+#include <QFile>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QIcon>
@@ -12,10 +13,41 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QRandomGenerator>
+#include <QStringList>
+#include <QTextStream>
 #include <QTimer>
 #include <QVariant>
 
 #include <iostream>
+
+// Gives HomePage.qml one random line from the bundled sayings file.
+class SayingHelper : public QObject
+{
+    Q_OBJECT
+public:
+    explicit SayingHelper(QObject* parent = nullptr) : QObject(parent) {}
+
+    Q_INVOKABLE QString randomSaying()
+    {
+        QFile file(QStringLiteral(":/homepagesayings.txt"));
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+            return QString();
+
+        QStringList lines;
+        QTextStream in(&file);
+        while (!in.atEnd()) {
+            QString line = in.readLine().trimmed();
+            if (line.length() >= 2 && line.startsWith(QLatin1Char('"')) && line.endsWith(QLatin1Char('"')))
+                line = line.mid(1, line.length() - 2);
+            if (!line.isEmpty())
+                lines.append(line);
+        }
+        if (lines.isEmpty())
+            return QString();
+        return lines.at(QRandomGenerator::global()->bounded(lines.size()));
+    }
+};
 
 int main(int argc, char* argv[])
 {
@@ -50,6 +82,7 @@ int main(int argc, char* argv[])
     mish::AudioPlayer player(&library);
     mish::SpecialMedia special(&player);
     mish::LyricsEngine lyrics(&player);
+    SayingHelper sayingHelper;
 
     qmlRegisterUncreatableType<mish::AudioPlayer>("MishCore", 1, 0, "AudioPlayer",
                                                   QStringLiteral("AudioPlayer is exposed as 'player'"));
@@ -67,6 +100,7 @@ int main(int argc, char* argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("trackModel"), library.trackModel());
     engine.rootContext()->setContextProperty(QStringLiteral("albumModel"), library.albumModel());
     engine.rootContext()->setContextProperty(QStringLiteral("artistModel"), library.artistModel());
+    engine.rootContext()->setContextProperty(QStringLiteral("SayingHelper"), &sayingHelper);
 
     engine.loadFromModule("Mish", "Main");
     if (engine.rootObjects().isEmpty())
@@ -138,3 +172,5 @@ int main(int argc, char* argv[])
 
     return app.exec();
 }
+
+#include "main.moc"
