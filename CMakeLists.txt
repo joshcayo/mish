@@ -107,7 +107,7 @@ file(GLOB MISH_ASSETS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
     "assets/backgrounds/*.jpg"
     "assets/backgrounds/*.mishvid"
 )
-)
+
 qt_add_resources(mish "mish_assets"
     PREFIX "/"
     BASE "assets"
