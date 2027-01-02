@@ -75,6 +75,10 @@ constexpr int kActivityType = 2;
 constexpr const char* kLogoKey  = "mish";
 constexpr const char* kLogoText = "mish";
 
+// Browser-like User-Agent: some free image hosts refuse unknown/bot agents.
+constexpr const char* kUserAgent =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 mish/1.0";
+
 // Discord rate-limits presence updates; rapid track skipping is DROPPED
 // into one update every few seconds.
 constexpr std::chrono::seconds kMinSendInterval(4);
@@ -211,11 +215,19 @@ struct WinHttpHandle {
 std::string httpsRequest(const std::string& host, const std::string& asciiPath, const char* method,
                          const std::string& header = "", const std::string& postBody = {})
 {
+    // WinHTTP sends no User-Agent by default, and headers need a trailing CRLF.
+    std::string allHeaders = header;
+    if (!allHeaders.empty() && allHeaders.back() != '\n')
+        allHeaders += "\r\n";
+    allHeaders += "User-Agent: ";
+    allHeaders += kUserAgent;
+    allHeaders += "\r\n";
+
     // host, path, method and header are plain ASCII, so a byte-wise widen is fine
     const std::wstring whost(host.begin(), host.end());
     const std::wstring wpath(asciiPath.begin(), asciiPath.end());
     const std::wstring wmethod(method, method + std::strlen(method));
-    const std::wstring wheader(header.begin(), header.end());
+    const std::wstring wheader(allHeaders.begin(), allHeaders.end());
 
     WinHttpHandle session(WinHttpOpen(L"mish/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                       WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
@@ -278,7 +290,7 @@ std::string httpsRequest(const std::string& host, const std::string& asciiPath, 
     const std::string url = "https://" + host + asciiPath;
 
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_USERAGENT, "mish/1.0");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, kUserAgent);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curlWrite);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 5L);
@@ -455,6 +467,20 @@ std::optional<std::vector<std::uint8_t>> toSmallJpeg(const std::string& bytes, u
     return std::vector<std::uint8_t>(out.begin(), out.end());
 }
 
+// Unique filename per cover: some hosts keep the original name, so "cover.jpg"
+// from different albums would overwrite each other.
+std::string coverFilename(const std::vector<std::uint8_t>& jpg)
+{
+    std::uint64_t h = 1469598103934665603ULL;
+    for (std::uint8_t b : jpg) {
+        h ^= b;
+        h *= 1099511628211ULL;
+    }
+    char name[32];
+    std::snprintf(name, sizeof name, "mish_%016llx.jpg", static_cast<unsigned long long>(h));
+    return name;
+}
+
 // POST a jpeg as multipart/form-data and return the raw response body.
 std::string postMultipart(const std::string& host, const std::string& path,
                           const std::vector<std::pair<std::string, std::string>>& fields,
@@ -467,7 +493,7 @@ std::string postMultipart(const std::string& host, const std::string& path,
         body += "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + kv.first +
                 "\"\r\n\r\n" + kv.second + "\r\n";
     body += "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + fileField +
-            "\"; filename=\"cover.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n";
+            "\"; filename=\"" + coverFilename(jpg) + "\"\r\nContent-Type: image/jpeg\r\n\r\n";
     body.append(reinterpret_cast<const char*>(jpg.data()), jpg.size());
     body += "\r\n--" + boundary + "--\r\n";
 
@@ -503,51 +529,83 @@ void noteHostRefused(const std::string& name, const std::string& response)
     logLine("Skipping " + name + " for 30 minutes");
 }
 
-// Upload the cover to a free temporary image host and return its public URL.
-// Tries several hosts in order, so one being down or refusing us doesn't lose the art.
+// Upload the cover to free image hosts and return its public URL.
+// Tries many hosts in order, so one being down, dead or refusing us doesn't lose the art.
 std::optional<std::string> uploadCover(const std::vector<std::uint8_t>& jpg)
 {
-    if (!hostAvailable("litterbox") && !hostAvailable("uguu") && !hostAvailable("tmpfiles"))
+    enum class Reply {
+        PlainUrl, // response body is just the URL
+        JsonUrl,  // response body is JSON; the URL is in the jsonKey field
+    };
+    struct Provider {
+        const char* name;
+        const char* host;
+        const char* path;
+        std::vector<std::pair<std::string, std::string>> fields;
+        const char* fileField;
+        Reply       reply;
+        const char* jsonKey; // JsonUrl only
+    };
+
+    // Checked January 2027. Order matters: most reliable first.
+    static const std::vector<Provider> providers = {
+        // Litterbox (catbox.moe temp host): files live 72h
+        {"litterbox", "litterbox.catbox.moe", "/resources/internals/api.php",
+         {{"reqtype", "fileupload"}, {"time", "72h"}}, "fileToUpload", Reply::PlainUrl, nullptr},
+        // Catbox: permanent host
+        {"catbox", "catbox.moe", "/user/api.php",
+         {{"reqtype", "fileupload"}}, "fileToUpload", Reply::PlainUrl, nullptr},
+        // pomf.lain.la: pomf-style JSON
+        {"pomf.lain.la", "pomf.lain.la", "/upload.php",
+         {}, "files[]", Reply::JsonUrl, "url"},
+        // envs.sh (0x0.st clone): plain-text URL
+        {"envs.sh", "envs.sh", "/",
+         {}, "file", Reply::PlainUrl, nullptr},
+        // pixi.mg: JSON with a direct CDN link
+        {"pixi.mg", "pixi.mg", "/api",
+         {}, "file", Reply::JsonUrl, "direct_url"},
+        // img402.dev: JSON (files under 1 MB are permanent)
+        {"img402.dev", "img402.dev", "/api/free",
+         {}, "image", Reply::JsonUrl, "url"},
+        // imgyx.pages.dev: JSON
+        {"imgyx", "imgyx.pages.dev", "/api/upload",
+         {}, "file", Reply::JsonUrl, "url"},
+        // imgdb.io: JSON
+        {"imgdb.io", "imgdb.io", "/api/v1/upload",
+         {}, "file", Reply::JsonUrl, "url"},
+        // pixelhost.fun: JSON
+        {"pixelhost.fun", "pixelhost.fun", "/api/upload",
+         {}, "files", Reply::JsonUrl, "url"},
+        // cdn-ichigo.web.id: JSON, permanent link
+        {"cdn-ichigo", "cdn-ichigo.web.id", "/upload",
+         {}, "file", Reply::JsonUrl, "url"},
+    };
+
+    bool anyAvailable = false;
+    for (const Provider& p : providers)
+        anyAvailable = anyAvailable || hostAvailable(p.name);
+    if (!anyAvailable)
         g_hostBlockedUntil.clear(); // everything was skipped: give them all another chance
 
-    // 1. Litterbox (catbox.moe's temporary host): files live 72h
-    if (hostAvailable("litterbox")) {
-        const std::string r = trimmed(postMultipart("litterbox.catbox.moe",
-                                                    "/resources/internals/api.php",
-                                                    {{"reqtype", "fileupload"}, {"time", "72h"}},
-                                                    "fileToUpload", jpg));
-        logLine("Litterbox response: " + clip(r));
-        if (r.rfind("https://", 0) == 0)
-            return r;
-        noteHostRefused("litterbox", r);
-    }
+    for (const Provider& p : providers) {
+        if (!hostAvailable(p.name))
+            continue;
 
-    // 2. Uguu: files live a few hours, plain-text URL response
-    // kinda dead
-    if (hostAvailable("uguu")) {
-        const std::string r = trimmed(postMultipart("uguu.se", "/upload?output=text", {}, "files[]", jpg));
-        logLine("Uguu response: " + clip(r));
-        if (r.rfind("https://", 0) == 0)
-            return r;
-        noteHostRefused("uguu", r);
-    }
+        const std::string r = postMultipart(p.host, p.path, p.fields, p.fileField, jpg);
+        logLine(std::string(p.name) + " response: " + clip(r));
 
-    // 3. tmpfiles.org: files live about an hour, JSON response with a page link
-    //    that has to be turned into the direct-download link (/dl/)
-    // not really rn
-    if (hostAvailable("tmpfiles")) {
-        const std::string r = postMultipart("tmpfiles.org", "/api/v1/upload", {}, "file", jpg);
-        logLine("tmpfiles response: " + clip(r));
-        const std::string url = jsonStringAfter(r, "url");
-        const std::string marker = "tmpfiles.org/";
-        const size_t pos = url.find(marker);
-        if (pos != std::string::npos) {
-            std::string rest = url.substr(pos + marker.size());
-            if (rest.rfind("dl/", 0) == 0)
-                rest.erase(0, 3);
-            return "https://tmpfiles.org/dl/" + rest;
+        std::string url;
+        if (!r.empty()) {
+            if (p.reply == Reply::PlainUrl)
+                url = trimmed(r);
+            else
+                url = trimmed(jsonStringAfter(r, p.jsonKey ? p.jsonKey : ""));
         }
-        noteHostRefused("tmpfiles", r);
+        if (url.rfind("https://", 0) == 0)
+            return url;
+        // An empty response means no network at all, which says nothing about the host.
+        if (!r.empty())
+            noteHostRefused(p.name, r);
     }
 
     return std::nullopt;
