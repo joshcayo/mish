@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>mish</title>
+<meta charset="utf-8" />
+<link rel="icon" type="image/x-icon" href="/favicon.ico" />
+<link rel="stylesheet" type="text/css" href="/style.css?v=5" />
+<meta name="description" content="mish - a music player made out of nostalgia and aesthetic" />
+<meta name="keywords" content="mish,player,audio,mp3,flac,wav,ogg,music" />
+<meta name="viewport" content="width=device-width" />
+</head>
+<body>
+
+<div class="mishheader"><a href="/"><img src="/images/mishicon.png" alt="" width="40" height="40" /><span class="mishword">mish</span></a></div>
+
+<div class="color border margin nav_and_content">
+<table class="nav">
+<tr class="nav_row"><td id="nav_active"><a href="/">Overview</a></td></tr>
+<tr class="nav_row"><td><a href="/news.html">News</a></td></tr>
+<tr class="nav_row"><td><a href="/windows.html">Windows</a></td></tr>
+<tr class="nav_row"><td><a href="/mac.html">macOS</a></td></tr>
+<tr class="nav_row"><td><a href="/android.html">Android</a></td></tr>
+<tr class="nav_row"><td><a href="/ios.html">iOS</a></td></tr>
+<tr class="nav_row"><td><a href="/formats.html">Audio Formats</a></td></tr>
+<tr class="nav_row"><td><a href="/screenshots.html">Screenshots</a></td></tr>
+<tr class="nav_row"><td><a href="/reviews.html">Reviews</a></td></tr>
+<tr class="nav_row"><td><a href="/support.html">Help &amp; Support</a></td></tr>
+<tr class="nav_row"><td><a href="/developer.html">Developer</a></td></tr>
+<tr class="nav_row"><td><a href="/license.html">License</a></td></tr>
+<tr class="nav_padding"><td></td></tr>
+</table>
+
+<div class="content">
+<h1 class="nav_phone"><a href="/" id="nav_phone_active">Overview</a> | <a href="/news.html">News</a> | <a href="/windows.html">Windows</a> | <a href="/mac.html">macOS</a> | <a href="/android.html">Android</a> | <a href="/ios.html">iOS</a> | <a href="/formats.html">Audio Formats</a> | <a href="/screenshots.html">Screenshots</a> | <a href="/reviews.html">Reviews</a> | <a href="/support.html">Help &amp; Support</a> | <a href="/developer.html">Developer</a> | <a href="/license.html">License</a></h1>
+
+<div id="mishCarousel" class="carousel"></div>
+<script src="/carousel.js?v=2"></script>
+
+<p>mish is a love letter to the 2000s. it's a music player built on nostalgia and aesthetic. no bloat, no ads, no BULLshit.</p>
+
+<p>the interface is built with qt quick (qml), with sfml audio for playback and taglib for metadata and album art.</p>
+
+<p>mish is at v0.6-15 right now(technically). that doesn't mean you won't find bugs ;) if you do, please <a href="/support.html">go ahead and report them here right now</a>.</p>
+
+<h2>cool features</h2>
+<ul class="bulletlist">
+<li>polished desktop interface with a sidebar, album and artist pages, search, a queue and a big now playing screen with synced lyrics.</li>
+<li>two visualizer modes: portal and calm. calm is for epilepsy-sensitive people; portal invokes the more winamp aesthetic. pick what you'd like :3</li>
+<li>some special artist modes: Do It video artwork (triggered when listening to Do It by underscores), Beauty Sleep video background (ditto, but when listening to Beauty Sleep by Jane Remover), Smile Plus album wall (ditto, but when listening to SMILE :D! plus+ by Porter Robinson) and the Underscores / Jane Remover looks (for general april and jane songs). toggle them in settings.</li>
+<li>semi-automatic album art detection.</li>
+<li>automatic music folder scanning. use "rescan" in settings to refresh; mish checks for new files every 120 seconds.</li>
+<li>plays <a href="/formats.html">mp3, wav, ogg and flac</a> out of the box, with id3 tags.</li>
+<li>5-band equalizer.</li>
+<li>discord rich presence (with 10 album art hosts).</li>
+<li>shuffle, repeat (off / all / one), seek and volume.</li>
+<li>USUALLY remembers your settings.</li>
+<li>first-run setup screen to pick your music folder.</li>
+<li>available on <a href="/windows.html">big windows</a>, <a href="/mac.html">macOS</a>, <a href="/android.html">Bugdroid</a> and <a href="/ios.html">walled iOS</a>.</li>
+<li>free software under the <a href="/license.html">GNU GPL v3</a>. the source code is on <a href="https://github.com/joshcayo/mish">GitHub</a>.</li>
+</ul>
+
+<h2>latest news</h2>
+<div class="news">
+<h3>2026-12-31</h3>
+<p>mish v0.6-15 has been released to bring in the new year. the release includes macOS builds for Apple Silicon and Intel, android and ios packages, and a source zip. see the <a href="https://github.com/joshcayo/mish/releases">release page</a> for details.</p>
+<h3><a href="/news.html">view all news</a></h3>
+</div>
+
+<div class="footnote">mish (C) 2026 made with love by josh. source code on <a href="https://github.com/joshcayo/mish">GitHub</a>.</div>
+</div>
+</div>
+</body>
+</html>
