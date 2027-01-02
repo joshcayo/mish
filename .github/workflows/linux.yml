@@ -147,6 +147,9 @@ jobs:
           cp -a "$QT_ROOT/qml/QtQml" "$MISH_DIR/qml/"
           cp -a "$QT_ROOT/qml/QtQuick" "$MISH_DIR/qml/"
 
+          # Let ldd find Qt and SFML while we collect their dependencies.
+          export LD_LIBRARY_PATH="$QT_ROOT/lib:$PWD/sfml-prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
           # Copy every shared library the app, SFML, Qt plugins and QML modules need.
           # Core system libraries stay out of the package and go in Depends instead.
           EXCLUDE_RE='^(linux-vdso|ld-linux.*|libc|libm|libdl|libpthread|librt|libresolv|libutil|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libOpenGL|libGLdispatch|libglapi|libdrm|libgbm|libX11|libX11-xcb|libXau|libXdmcp|libXext|libXfixes|libXi|libXrender|libXrandr|libXcursor|libxcb|libfontconfig|libfreetype|libdbus-1|libsystemd|libudev|libselinux|libmount|libzstd|liblzma|libbz2|libcap|libz|libffi)\.so'
