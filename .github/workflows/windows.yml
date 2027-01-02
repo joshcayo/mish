@@ -1,9 +1,7 @@
 name: Build Windows
 
 on:
-  push:
-    branches:
-      - main
+  # Builds only run when started by hand from the Actions tab.
   workflow_dispatch:
 
 jobs:
