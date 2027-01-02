@@ -228,7 +228,15 @@ jobs:
           echo "mish exit status: $status"
           test "$status" -eq 0
           test -s "$WORK/smoke.png"
+          cp "$WORK/smoke.png" "release/smoke-test.png"
           echo "Smoke test screenshot saved ($(stat -c %s "$WORK/smoke.png") bytes). Mish was launched headless."
+
+      - name: Upload smoke test screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-smoke-test-screenshot
+          path: release/smoke-test.png
+          if-no-files-found: error
 
       - name: Upload package
         uses: actions/upload-artifact@v4
