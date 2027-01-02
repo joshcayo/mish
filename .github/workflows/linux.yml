@@ -1,0 +1,231 @@
+name: Build Linux
+
+on:
+  # Builds only run when started by hand from the Actions tab.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "mish version (used in the package name)"
+        required: true
+        default: "0.6-15"
+      date:
+        description: "date used in the package name (YYYY-MM-DD, blank = today in UTC)"
+        required: false
+        default: ""
+
+env:
+  QT_VERSION: "6.8.3"
+
+jobs:
+  build:
+    name: Build Linux x64
+    # Ubuntu 22.04 has an older glibc, so the package also runs on
+    # Debian 12 (Chromebook Linux container) and newer distros.
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config patchelf file \
+            libgl1-mesa-dev libegl1-mesa-dev \
+            libcurl4-openssl-dev libtag1-dev zlib1g-dev \
+            libxkbcommon0 xkb-data
+          python3 -m pip install --user aqtinstall cmake ninja
+
+      - name: Install Qt
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 \
+            -O "$HOME/Qt" -m qtshadertools qtimageformats
+
+      - name: Build SFML
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          cmake -S src/SFML -B sfml-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/sfml-prefix" \
+            -DBUILD_SHARED_LIBS=ON \
+            -DSFML_USE_SYSTEM_DEPS=OFF \
+            -DSFML_BUILD_WINDOW=OFF \
+            -DSFML_BUILD_GRAPHICS=OFF \
+            -DSFML_BUILD_NETWORK=OFF \
+            -DSFML_BUILD_AUDIO=ON \
+            -DSFML_BUILD_TEST_SUITE=OFF \
+            -DSFML_BUILD_EXAMPLES=OFF \
+            -DSFML_BUILD_DOC=OFF
+          cmake --build sfml-build
+          cmake --install sfml-build
+
+      - name: Build Mish
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          QT_ROOT="$HOME/Qt/$QT_VERSION/gcc_64"
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT;$PWD/sfml-prefix" \
+            -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build
+          file build/mish
+
+      - name: Package .deb
+        run: |
+          set -euo pipefail
+          VERSION="${{ inputs.version }}"
+          DATE="${{ inputs.date }}"
+          if [ -z "$DATE" ]; then DATE="$(date -u +%F)"; fi
+          PKG_VERSION="$VERSION-$DATE"
+          DEB_NAME="mishplayer-$PKG_VERSION.deb"
+          echo "DEB_NAME=$DEB_NAME" >> "$GITHUB_ENV"
+
+          QT_ROOT="$HOME/Qt/$QT_VERSION/gcc_64"
+          APPDIR="$PWD/release/deb/mishplayer"
+          MISH_DIR="$APPDIR/usr/lib/mish"
+          rm -rf release/deb
+          mkdir -p "$APPDIR/DEBIAN" \
+                   "$MISH_DIR/lib" \
+                   "$MISH_DIR/plugins" \
+                   "$MISH_DIR/qml" \
+                   "$APPDIR/usr/bin" \
+                   "$APPDIR/usr/share/applications" \
+                   "$APPDIR/usr/share/icons/hicolor/512x512/apps" \
+                   "$APPDIR/usr/share/doc/mishplayer"
+
+          install -m 755 build/mish "$MISH_DIR/mish"
+          strip "$MISH_DIR/mish"
+          ln -s ../lib/mish/mish "$APPDIR/usr/bin/mish"
+          install -m 644 assets/mishicon.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/mish.png"
+          install -m 644 LICENSE.txt "$APPDIR/usr/share/doc/mishplayer/copyright"
+
+          cat > "$APPDIR/usr/share/applications/mish.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=mish
+          Comment=a music player made out of nostalgia and aesthetic
+          Exec=mish
+          Icon=mish
+          Terminal=false
+          Categories=Audio;Music;Player;AudioVideo;
+          StartupNotify=true
+          StartupWMClass=mish
+          EOF
+          sed -i 's/^          //' "$APPDIR/usr/share/applications/mish.desktop"
+
+          # Tell Qt where its plugins and QML modules live (relative to the mish binary).
+          cat > "$MISH_DIR/qt.conf" <<'EOF'
+          [Paths]
+          Prefix = .
+          Plugins = plugins
+          QmlImports = qml
+          EOF
+          sed -i 's/^          //' "$MISH_DIR/qt.conf"
+
+          # SFML from our build prefix.
+          cp -L sfml-prefix/lib/libsfml-*.so* "$MISH_DIR/lib/"
+
+          # Qt plugins we need.
+          for p in platforms/libqxcb.so platforms/libqoffscreen.so \
+                   imageformats tls xcbglintegrations networkinformation iconengines; do
+            src="$QT_ROOT/plugins/$p"
+            if [ -d "$src" ]; then
+              cp -a "$src" "$MISH_DIR/plugins/$p"
+            elif [ -f "$src" ]; then
+              mkdir -p "$MISH_DIR/plugins/$(dirname "$p")"
+              cp -L "$src" "$MISH_DIR/plugins/$p"
+            fi
+          done
+
+          # QML modules: all QML files only import QtQuick* and QtQml.
+          cp -a "$QT_ROOT/qml/QtQml" "$MISH_DIR/qml/"
+          cp -a "$QT_ROOT/qml/QtQuick" "$MISH_DIR/qml/"
+
+          # Copy every shared library the app, SFML, Qt plugins and QML modules need.
+          # Core system libraries stay out of the package and go in Depends instead.
+          EXCLUDE_RE='^(linux-vdso|ld-linux.*|libc|libm|libdl|libpthread|librt|libresolv|libutil|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libOpenGL|libGLdispatch|libglapi|libdrm|libgbm|libX11|libX11-xcb|libXau|libXdmcp|libXext|libXfixes|libXi|libXrender|libXrandr|libXcursor|libxcb|libfontconfig|libfreetype|libdbus-1|libsystemd|libudev|libselinux|libmount|libzstd|liblzma|libbz2|libcap|libz|libffi)\.so'
+          for pass in 1 2 3 4 5 6 7 8; do
+            added=0
+            while IFS= read -r -d '' f; do
+              while IFS= read -r line; do
+                case "$line" in
+                  *"=> not found"*) echo "Missing dependency in $f: $line" >&2; exit 1 ;;
+                esac
+                if [[ "$line" =~ ^[[:space:]]*(/[^[:space:]]+) ]]; then
+                  src="${BASH_REMATCH[1]}"
+                elif [[ "$line" =~ =\>[[:space:]]+(/[^[:space:]]+) ]]; then
+                  src="${BASH_REMATCH[1]}"
+                else
+                  continue
+                fi
+                base="$(basename "$src")"
+                if [[ "$base" =~ $EXCLUDE_RE ]]; then continue; fi
+                if [[ "$src" == "$APPDIR"* ]]; then continue; fi
+                if [ -e "$MISH_DIR/lib/$base" ]; then continue; fi
+                cp -L "$src" "$MISH_DIR/lib/$base"
+                added=$((added + 2))
+              done < <(ldd "$f" 2>/dev/null || true)
+            done < <(find "$MISH_DIR" -type f \( -name 'mish' -o -name '*.so' -o -name '*.so.*' \) -print0)
+            [ "$added" -eq 0 ] && break
+          done
+
+          patchelf --set-rpath /usr/lib/mish/lib "$MISH_DIR/mish"
+          find "$MISH_DIR" -type f \( -name '*.so' -o -name '*.so.*' \) \
+            -exec patchelf --set-rpath /usr/lib/mish/lib {} +
+
+          INSTALLED_SIZE="$(du -sk "$APPDIR/usr" | cut -f1)"
+          cat > "$APPDIR/DEBIAN/control" <<EOF
+          Package: mishplayer
+          Version: $PKG_VERSION
+          Section: sound
+          Priority: optional
+          Architecture: amd64
+          Installed-Size: $INSTALLED_SIZE
+          Maintainer: josh <luckyexogd@gmail.com>
+          Depends: libc6 (>= 2.35), libstdc++6, libgcc-s1, libgl1, libegl1, libfontconfig1, libfreetype6, libdbus-1-3, libx11-6, libxcb1, libxau6, libxdmcp6, libxext6, libxfixes3, libxi6, libxrender1, libxrandr2, libxcursor1, libzstd1, liblzma5, libbz2-1.0, libsystemd0, libudev1, libselinux1, libmount1, libffi8, zlib1g, xkb-data
+          Description: mish - a minimalist music player
+           mish is a light music player focused on simplicity, nostalgia, and aesthetic.
+           The interface is built with Qt Quick (QML), with SFML Audio for playback and
+           TagLib for metadata and album art.
+          EOF
+          sed -i 's/^          //' "$APPDIR/DEBIAN/control"
+          chmod 644 "$APPDIR/DEBIAN/control"
+
+          dpkg-deb --root-owner-group -Zxz -b "$APPDIR" "release/$DEB_NAME"
+          dpkg-deb --info "release/$DEB_NAME"
+          ls -lh "release/$DEB_NAME"
+
+      - name: Install and smoke test the .deb
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri
+          sudo apt-get install -y "./release/$DEB_NAME"
+          test -x /usr/bin/mish
+          ldconfig -p >/dev/null
+          WORK="$(mktemp -d)"
+          cd "$WORK"
+          set +e
+          MISH_SCREENSHOT="$WORK/smoke.png" \
+          MISH_SCREENSHOT_DELAY=2500 \
+          LIBGL_ALWAYS_SOFTWARE=1 \
+          QT_QUICK_BACKEND=software \
+            xvfb-run -a -s "-screen 0 1280x720x24" timeout 40 mish
+          status=$?
+          set -e
+          echo "mish exit status: $status"
+          test "$status" -eq 0
+          test -s "$WORK/smoke.png"
+          echo "Smoke test screenshot saved ($(stat -c %s "$WORK/smoke.png") bytes). Mish was launched headless."
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.DEB_NAME }}
+          path: release/${{ env.DEB_NAME }}
+          if-no-files-found: error
