@@ -121,3 +121,22 @@ jobs:
           name: MishPlayer-Windows-x64
           path: release/MishPlayer-Windows-x64.zip
           if-no-files-found: error
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install innosetup --no-progress -y
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+          New-Item -ItemType Directory -Force -Path release\installer | Out-Null
+          & $iscc "installer\mish.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          Get-ChildItem release\installer
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MishPlayer-Windows-x64-Setup
+          path: release/installer/*.exe
+          if-no-files-found: error
