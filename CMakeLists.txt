@@ -100,11 +100,13 @@ qt_add_qml_module(mish
 
 file(GLOB MISH_ASSETS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
     "assets/mishicon.png"
+    "assets/homepagesayings.txt"
     "assets/fonts/Inter-*.ttf"
     "assets/fonts/DelaGothicOne-*.ttf"
     "assets/icons/*.svg"
     "assets/backgrounds/*.jpg"
     "assets/backgrounds/*.mishvid"
+)
 )
 qt_add_resources(mish "mish_assets"
     PREFIX "/"
